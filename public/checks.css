@@ -1,0 +1,15 @@
+  /* ---- key checks, reconnect pop-up ---- */
+  .keyrow { display: grid; gap: .5rem; margin-bottom: 1rem; }
+  .key-edit { display: grid; gap: .6rem; }
+  .key-ok { display: flex; align-items: center; gap: .75rem; padding: .7rem .9rem; border-radius: 12px; border: 1px solid rgb(47 209 122 / .45); background: rgb(47 209 122 / .08); }
+  .key-ok > svg { width: 22px; height: 22px; flex: none; color: var(--green); }
+  .key-ok > div { flex: 1; min-width: 0; display: grid; }
+  .key-msg { margin: 0; }
+  .key-msg:empty { display: none; }
+  .key-msg.err { color: #ff8f9b; }
+  .modal { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 1.25rem; background: rgb(5 8 18 / .78); backdrop-filter: blur(3px); }
+  .modal[hidden] { display: none; }
+  .modal-box { width: min(440px, 100%); padding: 1.6rem; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 24px 60px rgb(0 0 0 / .5); }
+  .modal-box h2 { margin: 0 0 .6rem; }
+  .modal-box p { margin: 0 0 .8rem; }
+  .modal-box .row-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }

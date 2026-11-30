@@ -38,4 +38,12 @@ v0.1. Written without a browser test run: expect to debug the first deploy (ffmp
 
 Google Sign-In only, with no database. The site uses Google's browser sign-in (`public/auth.js`) and saves each user's settings (style, format, tone, length, voice, model) to a hidden app-only folder in **their own** Google Drive (`drive.appdata` scope). API keys are never synced and are cleared from the browser on sign-out.
 
+### Upload from Google Drive (optional)
+
+The "My Google Drive" button in the upload step uses Google's file picker with the `drive.file` scope, so the app only ever sees videos the user picks. It stays hidden until you set `GOOGLE_API_KEY` in `public/auth-config.js`. To turn it on, in Google Cloud: enable the **Google Picker API** and **Google Drive API**, create an **API key**, restrict it to your site's address (HTTP referrers) and to the Picker API, and paste it into `GOOGLE_API_KEY`. The Content-Security-Policy in `vercel.json` already allows the picker's hosts.
+
+### Keys
+
+Each key has a "Save & verify" button. Gemini is checked against Google (and the chosen model is checked too; if Google has retired it, the newest Flash model is picked automatically). ElevenLabs is checked by loading the account's voices, so a restricted key needs **Text to Speech: Access** and **Voices: Read**. Once a key checks out, its box collapses to a "connected" row.
+
 The Google OAuth **Client ID** in `public/auth-config.js` is public by design. There is no client secret in this app. The login is a UI gate: processing runs in the user's browser with their own keys, so there is nothing of ours behind it.
