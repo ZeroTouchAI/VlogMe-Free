@@ -1,7 +1,8 @@
 import { OWNER, MORE_PROJECTS, LINKS, REFERRALS, DISCLOSURE } from './referrals.js';
 import { icon } from './icons.js';
 import { STYLES } from './styles-data.js';
-import { getUser, signIn, signOut, ensureToken, loadSettings, saveSettings, hasDrive } from './auth.js';
+import { getUser, signIn, signOut, ensureToken, loadSettings, saveSettings, hasDrive, tokenValid } from './auth.js';
+import { driveEnabled, pickDriveVideos, downloadDriveFile } from './drive-pick.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, attrs = {}, ...kids) => {
@@ -117,7 +118,7 @@ function parseTime(t) {
   return p.reduce((a, x) => a * 60 + x, 0);
 }
 function fmt(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return `${m}:${String(s).padStart(2, '0')}`; }
-function setBusy(b) { state.busy = b; ['analyze', 'render', 'loadVoices'].forEach((id) => ($(id).disabled = b)); }
+function setBusy(b) { state.busy = b; ['analyze', 'render', 'geminiSave', 'elevenSave', 'srcDrive'].forEach((id) => ($(id).disabled = b)); }
 
 // ---------- ffmpeg.wasm ----------
 async function getFFmpeg() {
@@ -161,7 +162,8 @@ const ANALYZE_PROMPT = 'This is a low-resolution silent copy of one clip from a 
 
 async function analyze() {
   const files = [...state.picked];
-  if (!$('geminiKey').value.trim()) throw new Error('Add your Gemini key first.');
+  if (!$('geminiKey').value.trim()) throw new Error('Add your Gemini key first (Your Keys > Save & verify).');
+  if (!keyOk.gemini && !(await checkKey('gemini'))) throw new Error('Your Gemini key could not be verified. See the message under Your Keys.');
   if (!files.length) throw new Error('Choose at least one video clip.');
   if (files.length > LIMITS.clips) throw new Error(`Please use ${LIMITS.clips} clips or fewer.`);
   if (files.reduce((a, f) => a + f.size, 0) > LIMITS.totalBytes) throw new Error('Footage is over about 800 MB. Trim or pick fewer clips; browsers run out of memory beyond that.');
@@ -211,19 +213,105 @@ function showPlan(title, desc, segs) {
 }
 
 // ---------- ElevenLabs ----------
-async function loadVoices() {
+// Turns an ElevenLabs error response into a plain-English message.
+async function elevenError(r, text) {
+  let status = '', detail = '';
+  try {
+    const j = JSON.parse(text ?? await r.clone().text());
+    const d = j.detail;
+    status = (d && d.status) || '';
+    detail = (d && d.message) || (typeof d === 'string' ? d : '');
+  } catch { /* not JSON */ }
+  if (status === 'missing_permissions') return 'This ElevenLabs key is valid but restricted. In ElevenLabs, edit the key and set "Text to Speech" to Access and "Voices" to Read, or create a key with no restrictions.';
+  if (r.status === 401 && /quota|credit|limit/i.test(status + detail)) return 'Your ElevenLabs plan is out of credits.';
+  if (r.status === 401) return 'ElevenLabs did not accept this key. Copy it again from your ElevenLabs profile (API keys).';
+  if (r.status === 429) return 'ElevenLabs says too many requests right now. Wait a minute and try again.';
+  return `ElevenLabs error ${r.status}.`;
+}
+async function verifyEleven() {
   const key = $('elevenKey').value.trim();
-  if (!key) throw new Error('Add your ElevenLabs key first.');
-  saveKeys();
+  if (!key) throw new Error('Paste your ElevenLabs key first.');
   const r = await fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': key } });
-  if (!r.ok) throw new Error(`ElevenLabs error ${r.status}: could not load voices. Check the key.`);
+  if (!r.ok) throw new Error(await elevenError(r));
   const j = await r.json();
   const sel = $('voice');
   sel.replaceChildren();
   (j.voices || []).forEach((v) => sel.append(el('option', { value: v.voice_id, text: v.name })));
-  try { const saved = (state.keyStore || store()).getItem(KEYS.voice); if (saved) sel.value = saved; } catch { /* ignore */ }
+  if (!sel.options.length) sel.append(el('option', { value: '', text: 'No voices on this account' }));
+  try { const saved = store().getItem(KEYS.voice); if (saved) sel.value = saved; } catch { /* ignore */ }
   if (state.pendingVoice && [...sel.options].some((o) => o.value === state.pendingVoice)) sel.value = state.pendingVoice;
-  log(`Loaded ${sel.options.length} voices.`);
+  return '';
+}
+
+// Checks the Gemini key, and that the chosen model still exists. If Google has retired the model, it
+// switches to the newest Gemini Flash model the key can use.
+async function verifyGemini() {
+  const key = $('geminiKey').value.trim();
+  if (!key) throw new Error('Paste your Gemini key first.');
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+  if ([400, 401, 403].includes(r.status)) throw new Error('Google did not accept this Gemini key. Copy it again from Google AI Studio (aistudio.google.com/apikey).');
+  if (!r.ok) throw new Error(`Could not check the key (Gemini error ${r.status}). Try again in a moment.`);
+  const names = ((await r.json()).models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent')).map((m) => String(m.name).replace(/^models\//, ''));
+  const want = $('geminiModel').value.trim() || 'gemini-2.5-flash';
+  if (!names.length || names.includes(want)) return '';
+  const flash = names.filter((n) => /^gemini-\d+(\.\d+)?-flash$/.test(n)).sort((a, b) => parseFloat(b.slice(7)) - parseFloat(a.slice(7)));
+  if (!flash.length) throw new Error(`Your key works, but the model "${want}" is not available to it. Enter a model name under Advanced.`);
+  $('geminiModel').value = flash[0];
+  $('geminiModel').dispatchEvent(new Event('change'));
+  return `The model "${want}" is no longer available, so VlogMe switched to ${flash[0]}.`;
+}
+
+// ---------- key check UI ----------
+const keyOk = { gemini: false, eleven: false };
+function keyMsg(which, text, bad = false) {
+  const m = $(which + 'Msg');
+  m.textContent = text || '';
+  m.classList.toggle('err', !!bad);
+}
+function showKeyState(which, ok, detail = '') {
+  keyOk[which] = ok;
+  $(which + 'Edit').classList.toggle('hidden', ok);
+  $(which + 'Ok').classList.toggle('hidden', !ok);
+  $(which + 'OkText').textContent = detail;
+  if (which === 'eleven') $('voiceField').classList.toggle('hidden', !ok);
+}
+// quiet = automatic check on page load: do not complain if the network is down.
+async function checkKey(which, quiet = false) {
+  const btn = $(which + 'Save');
+  const wasDisabled = btn.disabled;
+  btn.disabled = true;
+  keyMsg(which, 'Checking...');
+  try {
+    const note = await (which === 'gemini' ? verifyGemini() : verifyEleven());
+    saveKeys();
+    const k = $(which + 'Key').value.trim();
+    showKeyState(which, true, k.length > 4 ? `Key ending in ${k.slice(-4)}` : '');
+    keyMsg(which, note);
+    return true;
+  } catch (e) {
+    showKeyState(which, false);
+    const network = e instanceof TypeError;
+    if (quiet && network) keyMsg(which, '');
+    else keyMsg(which, network ? `Could not reach ${which === 'gemini' ? 'Google Gemini' : 'ElevenLabs'}. Check your connection or ad blocker and try again.` : (e.message || String(e)), true);
+    // A restricted ElevenLabs key: open the "how do I get a key" note so the fix is right there.
+    if (which === 'eleven' && !network && /restricted/.test(e.message || '')) $('elevenGuide').open = true;
+    return false;
+  } finally { btn.disabled = wasDisabled; }
+}
+let keysAutoChecked = false;
+function autoCheckKeys() {
+  if (keysAutoChecked) return;
+  keysAutoChecked = true;
+  if ($('geminiKey').value.trim()) checkKey('gemini', true);
+  if ($('elevenKey').value.trim()) checkKey('eleven', true);
+}
+function initKeyUi() {
+  ['gemini', 'eleven'].forEach((w) => {
+    $(w + 'Save').addEventListener('click', () => checkKey(w));
+    $(w + 'Key').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); checkKey(w); } });
+    $(w + 'Change').addEventListener('click', () => { showKeyState(w, false); keyMsg(w, ''); $(w + 'Key').focus(); });
+  });
+  $('remember').addEventListener('change', () => { if ($('geminiKey').value.trim() || $('elevenKey').value.trim()) saveKeys(); });
 }
 async function tts(text, prev, next) {
   const voice = $('voice').value;
@@ -236,7 +324,8 @@ async function tts(text, prev, next) {
   if (!r.ok) {
     const body = await r.text();
     const e = new Error(`ElevenLabs error ${r.status}: ${body.slice(0, 200)}`);
-    e.quota = [401, 402, 429].includes(r.status) || /quota|limit|credit/i.test(body);
+    e.quota = [402, 429].includes(r.status) || /quota|limit|credit/i.test(body);
+    if (r.status === 401 && !e.quota) e.message = await elevenError(r, body);
     throw e;
   }
   return new Uint8Array(await r.arrayBuffer());
@@ -267,7 +356,8 @@ function buildSrt(items) {
 async function render() {
   const rows = [...$('segments').children].map((r) => ({ moment: state.moments.find((m) => m.id === r.dataset.moment), text: r.querySelector('textarea').value.trim() })).filter((r) => r.moment && r.text);
   if (!rows.length) throw new Error('No segments to render.');
-  if (!$('elevenKey').value.trim()) throw new Error('Add your ElevenLabs key first.');
+  if (!$('elevenKey').value.trim()) throw new Error('Add your ElevenLabs key first (Your Keys > Save & verify).');
+  if (!keyOk.eleven && !(await checkKey('eleven'))) throw new Error('Your ElevenLabs key could not be verified. See the message under Your Keys.');
   saveKeys();
   const ff = await getFFmpeg();
   const [W, H] = FORMATS[state.format].dims;
@@ -355,6 +445,26 @@ function addFiles(list) {
   }
   drawFiles();
 }
+async function addFromDrive() {
+  const docs = await pickDriveVideos();
+  if (!docs.length) return;
+  let total = state.picked.reduce((a, f) => a + f.size, 0);
+  let added = 0;
+  for (const d of docs) {
+    if (state.picked.length >= LIMITS.clips) { log(`Skipped ${d.name}: ${LIMITS.clips} clips is the limit.`); continue; }
+    if (total + d.size > LIMITS.totalBytes) { log(`Skipped ${d.name}: footage would go over about 800 MB.`); continue; }
+    log(`Downloading ${d.name} from Google Drive...`);
+    let lastPct = -1;
+    const f = await downloadDriveFile(d, (got, all) => {
+      const pct = all ? Math.floor((got / all) * 100) : -1;
+      if (pct >= 0 && pct !== lastPct && pct % 20 === 0) { lastPct = pct; const pt = $('progressText'); if (pt) pt.textContent = `Downloading ${d.name}: ${pct}%`; }
+    });
+    const before = state.picked.length;
+    addFiles([f]);
+    if (state.picked.length > before) { total += f.size; added++; }
+  }
+  log(added ? `Added ${added} clip${added === 1 ? '' : 's'} from Google Drive.` : 'No new clips were added.');
+}
 function initUi() {
   document.querySelectorAll('[data-icon]').forEach((n) => {
     const svg = icon(n.dataset.icon);
@@ -370,6 +480,8 @@ function initUi() {
   drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); });
   input.addEventListener('change', () => { addFiles(input.files); input.value = ''; });
   $('srcDevice').addEventListener('click', () => input.click());
+  if (driveEnabled) $('srcDrive').classList.remove('hidden');
+  $('srcDrive').addEventListener('click', run(addFromDrive));
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
     document.getElementById(b.dataset.go)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     document.querySelectorAll('.side nav button').forEach((x) => x.classList.toggle('on', x === b));
@@ -377,9 +489,17 @@ function initUi() {
 }
 
 // ---------- sign-in (Google) and saved settings ----------
+let reconnectDismissed = false;
+function showReconnect() {
+  if (reconnectDismissed || !getUser()) return;
+  $('reconnectMsg').textContent = '';
+  if ($('reconnectModal').hidden) { $('reconnectModal').hidden = false; $('reconnectNow').focus(); }
+}
+function hideReconnect() { $('reconnectModal').hidden = true; }
 function setSync(text, reconnect = false) {
   $('syncState').textContent = text;
   $('reconnect').hidden = !reconnect;
+  if (reconnect) showReconnect(); else hideReconnect();
 }
 function collectSettings() {
   // Only these fields are saved. API keys are never synced.
@@ -396,6 +516,7 @@ function applySettings(s) {
   drawStyles();
   drawFormats();
 }
+const isAuthProblem = (e) => e?.message === 'token' || /^Drive (401|403)$/.test(e?.message || '');
 let saveTimer;
 function queueSave() {
   if (!getUser() || !hasDrive()) return;
@@ -406,13 +527,17 @@ function queueSave() {
       if (!(await ensureToken(false))) throw new Error('token');
       await saveSettings(collectSettings());
       setSync('Settings synced');
-    } catch { setSync('Reconnect Google to sync', true); }
+    } catch (e) {
+      // Only a real authorization problem needs the reconnect pop-up; a network or Drive hiccup does not.
+      if (isAuthProblem(e)) setSync('Reconnect Google to sync', true);
+      else setSync('Could not save settings. Will retry on your next change.');
+    }
   }, 1200);
 }
 async function syncDown() {
   if (!hasDrive()) { setSync('Sync off (Drive access not granted)'); return; }
   try { applySettings(await loadSettings()); setSync('Settings synced'); }
-  catch { setSync('Sync unavailable'); }
+  catch (e) { if (isAuthProblem(e)) setSync('Reconnect Google to sync', true); else setSync('Sync unavailable'); }
 }
 function showApp(user) {
   $('login').hidden = true;
@@ -421,12 +546,18 @@ function showApp(user) {
   const pic = $('userPic');
   if (user.picture) { pic.src = user.picture; pic.hidden = false; } else pic.hidden = true;
   $('userChip').hidden = false;
+  autoCheckKeys();
 }
 function showLogin() { $('app').hidden = true; $('login').hidden = false; }
 function clearKeys() {
   try { for (const k of Object.values(KEYS)) { localStorage.removeItem(k); sessionStorage.removeItem(k); } } catch { /* ignore */ }
   ['geminiKey', 'elevenKey'].forEach((id) => { $(id).value = ''; });
   $('remember').checked = false;
+  ['gemini', 'eleven'].forEach((w) => { showKeyState(w, false); keyMsg(w, ''); });
+  $('voice').replaceChildren(el('option', { value: '', text: 'Verify your ElevenLabs key first' }));
+  keysAutoChecked = false;
+  reconnectDismissed = false;
+  hideReconnect();
 }
 function initLoginMedia() {
   const login = $('login');
@@ -461,12 +592,26 @@ function initAuthUi() {
     finally { $('googleBtn').disabled = false; }
   });
   $('signOut').addEventListener('click', () => { signOut(); clearKeys(); $('userChip').hidden = true; showLogin(); });
-  $('reconnect').addEventListener('click', async () => { if (await ensureToken(true)) { setSync(''); syncDown(); } });
+  const reconnect = async () => {
+    $('reconnectNow').disabled = true;
+    $('reconnectMsg').textContent = '';
+    try {
+      if (await ensureToken(true)) { reconnectDismissed = false; setSync(''); syncDown(); }
+      else $('reconnectMsg').textContent = 'Google did not reconnect. Allow popups for this site and try again.';
+    } finally { $('reconnectNow').disabled = false; }
+  };
+  $('reconnect').addEventListener('click', reconnect);
+  $('reconnectNow').addEventListener('click', reconnect);
+  const later = () => { reconnectDismissed = true; hideReconnect(); };
+  $('reconnectLater').addEventListener('click', later);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('reconnectModal').hidden) later(); });
+  // If the Google connection lapses while the page is open (tokens last about an hour), say so right away.
+  setInterval(() => { if (getUser() && hasDrive() && !tokenValid()) setSync('Reconnect Google to sync', true); }, 30000);
   ['settingsCard'].forEach((id) => $(id).addEventListener('change', queueSave));
   $('voice').addEventListener('change', queueSave);
   $('geminiModel').addEventListener('change', queueSave);
   const u = getUser();
-  if (u) { showApp(u); ensureToken(false).then((ok) => (ok ? syncDown() : setSync('Reconnect Google to sync', true))); }
+  if (u) { showApp(u); ensureToken(false).then((ok) => (ok ? syncDown() : hasDrive() ? setSync('Reconnect Google to sync', true) : setSync('Sync off (Drive access not granted)'))); }
   else showLogin();
 }
 
@@ -482,8 +627,8 @@ function run(fn) {
 initLinks();
 initUi();
 loadSaved();
+initKeyUi();
 initAuthUi();
 $('analyze').addEventListener('click', run(analyze));
 $('render').addEventListener('click', run(render));
-$('loadVoices').addEventListener('click', run(loadVoices));
 $('voice').addEventListener('change', () => { try { store().setItem(KEYS.voice, $('voice').value); } catch { /* ignore */ } });

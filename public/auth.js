@@ -19,6 +19,7 @@ export function getUser() {
 }
 function saveUser(u) { try { localStorage.setItem(SESSION_KEY, JSON.stringify(u)); } catch { /* ignore */ } }
 export function hasDrive() { return driveGranted || !!getUser()?.drive; }
+export function tokenValid() { return !!accessToken && Date.now() < tokenExpiry - 60000; }
 
 function waitForGoogle() {
   return new Promise((resolve, reject) => {
