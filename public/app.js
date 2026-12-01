@@ -1,4 +1,4 @@
-import { OWNER, MORE_PROJECTS, LINKS, REFERRALS, DISCLOSURE } from './referrals.js';
+import { OWNER, MORE_PROJECTS, LINKS, REFERRALS, DISCLOSURE, SUPPORT_EMAIL } from './referrals.js';
 import { icon } from './icons.js';
 import { STYLES } from './styles-data.js';
 import { getUser, signIn, signOut, ensureToken, loadSettings, saveSettings, hasDrive, tokenValid } from './auth.js';
@@ -103,7 +103,37 @@ function saveKeys() {
 }
 
 // ---------- helpers ----------
-const log = (m) => { const pt = $('progressText'); if (pt) pt.textContent = m; const l = $('log'); l.textContent += m + '\n'; l.scrollTop = l.scrollHeight; };
+const PROG_STEPS = ['script', 'render', 'done'];
+function setProgress(pct, title, sub, st = 'busy', step) {
+  const box = $('progStatus'); if (!box) return;
+  box.dataset.state = st;
+  $('progTitle').textContent = title; $('progSub').textContent = sub || '';
+  const p = Math.max(0, Math.min(100, Math.round(pct)));
+  $('progBar').style.width = p + '%'; $('progPct').textContent = p + '%';
+  $('progTrack').setAttribute('aria-valuenow', String(p));
+  $('progTrack').dataset.state = st;
+  if (step) {
+    const at = PROG_STEPS.indexOf(step);
+    document.querySelectorAll('#progSteps li').forEach((li, i) => {
+      li.className = st === 'done' || i < at ? 'done' : i === at ? (st === 'error' ? 'err' : 'now') : '';
+    });
+  }
+}
+function progressFrom(m) {
+  let x;
+  if ((x = /^Clip (\d+)\/(\d+)/.exec(m))) { const i = +x[1], n = +x[2]; setProgress(5 + ((i - 1) / n) * 65, `Analyzing clip ${i} of ${n}`, 'Gemini is picking the best moments.', 'busy', 'script'); }
+  else if (/^Loading video engine/.test(m)) setProgress(3, 'Loading video engine', 'About 30 MB, first time only.', 'busy', 'script');
+  else if (/^Gemini is busy/.test(m)) $('progSub').textContent = m;
+  else if (/^Writing your script/.test(m)) setProgress(80, 'Writing your script', 'Almost there.', 'busy', 'script');
+  else if (/^Script ready/.test(m)) setProgress(100, 'Script ready', 'Review it below, then press Render.', 'ok', 'render');
+  else if ((x = /^Segment (\d+)\/(\d+)/.exec(m))) { const i = +x[1], n = +x[2]; setProgress(5 + ((i - 1) / n) * 80, `Building segment ${i} of ${n}`, /narration/.test(m) ? 'Recording the voice.' : 'Cutting the video.', 'busy', 'render'); }
+  else if (/^Joining/.test(m)) setProgress(88, 'Joining segments', '', 'busy', 'render');
+  else if (/^Mixing/.test(m)) setProgress(94, 'Mixing in your music', '', 'busy', 'render');
+  else if (/^Done!/.test(m)) setProgress(100, 'Your video is ready', 'Download it below.', 'done', 'done');
+  else if (/^Error:/.test(m)) { const b = $('progStatus'); if (b) { b.dataset.state = 'error'; $('progTitle').textContent = 'Something went wrong'; $('progSub').textContent = m.replace(/^Error:\s*/, ''); $('progTrack').dataset.state = 'error'; } }
+  else if (/^(Downloading|Skipped|Added|No new)/.test(m)) $('progSub').textContent = m;
+}
+const log = (m) => { progressFrom(m); const l = $('log'); l.textContent += m + '\n'; l.scrollTop = l.scrollHeight; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function extOf(name) { const m = /\.([a-z0-9]{2,4})$/i.exec(name); return m ? m[1].toLowerCase() : 'mp4'; }
 function toB64(u8) {
@@ -457,7 +487,7 @@ async function addFromDrive() {
     let lastPct = -1;
     const f = await downloadDriveFile(d, (got, all) => {
       const pct = all ? Math.floor((got / all) * 100) : -1;
-      if (pct >= 0 && pct !== lastPct && pct % 20 === 0) { lastPct = pct; const pt = $('progressText'); if (pt) pt.textContent = `Downloading ${d.name}: ${pct}%`; }
+      if (pct >= 0 && pct !== lastPct && pct % 20 === 0) { lastPct = pct; $('progSub').textContent = `Downloading ${d.name}: ${pct}%`; }
     });
     const before = state.picked.length;
     addFiles([f]);
@@ -482,10 +512,42 @@ function initUi() {
   $('srcDevice').addEventListener('click', () => input.click());
   if (driveEnabled) $('srcDrive').classList.remove('hidden');
   $('srcDrive').addEventListener('click', run(addFromDrive));
+  initHelp();
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
     document.getElementById(b.dataset.go)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     document.querySelectorAll('.side nav button').forEach((x) => x.classList.toggle('on', x === b));
   }));
+}
+
+// ---------- help & support pop-up ----------
+function initHelp() {
+  const modal = $('helpModal');
+  const form = $('supportForm');
+  const open = () => {
+    const u = getUser();
+    if (u && !$('supEmail').value) $('supEmail').value = u.email || '';
+    modal.hidden = false; $('helpClose').focus();
+  };
+  const close = () => { modal.hidden = true; $('openHelp').focus(); };
+  $('openHelp').addEventListener('click', open);
+  $('helpClose').addEventListener('click', close);
+  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) close(); });
+  if (!SUPPORT_EMAIL) { form.previousElementSibling.hidden = true; form.hidden = true; return; }
+  const draft = () => {
+    const who = $('supEmail').value.trim();
+    const su = 'VlogMe Free support';
+    const body = $('supMsg').value.trim() + '\n\n--\nFrom: ' + who + '\nBrowser: ' + navigator.userAgent;
+    return { su, body };
+  };
+  const mailto = () => { const { su, body } = draft(); return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}`; };
+  $('supMailto').addEventListener('click', (e) => { e.preventDefault(); if (form.reportValidity()) location.href = mailto(); });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const { su, body } = draft();
+    window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(SUPPORT_EMAIL)}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}`, '_blank', 'noopener');
+    $('supNote').textContent = 'Opened a draft in Gmail. Press Send there. No Gmail? Use "Open in email app".';
+  });
 }
 
 // ---------- sign-in (Google) and saved settings ----------

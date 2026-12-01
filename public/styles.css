@@ -556,7 +556,7 @@
 
 /* ---- VlogMe Free additions ---- */
 .hidden { display: none !important; }
-.cols > #step-script, .cols > #step-result, .cols > #tools, .cols > #helpCard { clear: both; }
+.cols > #step-script, .cols > #step-result, .cols > #tools { clear: both; }
 .field input, .field select, .field textarea { width: 100%; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; }
 .field { display: grid; gap: .35rem; margin: .7rem 0; font-weight: 600; }
 .field .muted, .field .hint { font-weight: 400; }

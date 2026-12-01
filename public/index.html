@@ -72,7 +72,7 @@
     </nav>
     <div class="side-foot">
       <div class="user" id="userChip" hidden><img id="userPic" alt="" referrerpolicy="no-referrer" hidden><div><b id="userName"></b><small id="syncState" class="muted"></small><button type="button" class="linkbtn" id="reconnect" hidden>Reconnect Google</button></div></div>
-      <button type="button" data-go="helpCard"><i data-icon="help"></i><span>Help &amp; Support</span></button>
+      <button type="button" id="openHelp"><i data-icon="help"></i><span>Help &amp; Support</span></button>
       <button type="button" id="signOut"><i data-icon="user"></i><span>Sign out</span></button>
     </div>
   </aside>
@@ -89,19 +89,25 @@
       <div class="right">
         <section class="card progress-card" id="progressCard">
           <div class="set-head"><i data-icon="spinner"></i><h2>Progress</h2></div>
-          <pre id="log" aria-live="polite">Ready when you are.
-</pre>
+          <div class="prog-status" id="progStatus" data-state="idle">
+            <span class="prog-dot" aria-hidden="true"></span>
+            <div><b id="progTitle">Ready to start</b><small class="muted" id="progSub">Add your clips, then press Analyze.</small></div>
+            <span class="prog-pct" id="progPct">0%</span>
+          </div>
+          <div class="prog-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progTrack"><i id="progBar"></i></div>
+          <ol class="prog-steps" id="progSteps">
+            <li data-s="script">Write script</li><li data-s="render">Render video</li><li data-s="done">Download</li>
+          </ol>
+          <details class="prog-log"><summary>Show details</summary><pre id="log" aria-live="polite"></pre></details>
         </section>
         <section class="card" id="keysCard">
           <div class="set-head"><i data-icon="lock"></i><h2>Your Keys</h2></div>
-          <label class="check"><input id="remember" type="checkbox"> Remember my keys on this device</label>
           <div class="keyrow" id="geminiRow">
             <div class="key-edit" id="geminiEdit">
-              <label class="field">Gemini API key
-                <input id="geminiKey" type="password" autocomplete="off" spellcheck="false">
-                <span class="muted"><a id="geminiLink" target="_blank" rel="noopener noreferrer">Get a free key</a> from Google AI Studio.</span>
-              </label>
-              <button type="button" class="btn" id="geminiSave">Save &amp; verify</button>
+              <h3 class="key-title">Gemini API key</h3>
+              <p class="key-link muted"><a id="geminiLink" target="_blank" rel="noopener noreferrer">Get a free key</a> from Google AI Studio.</p>
+              <input id="geminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your Gemini key" aria-label="Gemini API key">
+              <button type="button" class="btn primary big save" id="geminiSave"><i data-icon="check"></i>Save &amp; verify</button>
             </div>
             <div class="key-ok hidden" id="geminiOk">
               <i data-icon="check"></i>
@@ -112,10 +118,8 @@
           </div>
           <div class="keyrow" id="elevenRow">
             <div class="key-edit" id="elevenEdit">
-              <label class="field">ElevenLabs API key
-                <input id="elevenKey" type="password" autocomplete="off" spellcheck="false">
-                <span class="muted" id="elevenHelp"></span>
-              </label>
+              <h3 class="key-title">ElevenLabs API key</h3>
+              <p class="key-link muted" id="elevenHelp"></p>
               <details class="keyhelp" id="elevenGuide">
                 <summary>How do I get an ElevenLabs key? (2 minutes)</summary>
                 <ol>
@@ -130,7 +134,8 @@
                 </ol>
                 <p class="muted">Short on time? You can also leave Restrict Key off. It works, but the key then has access to everything in your account.</p>
               </details>
-              <button type="button" class="btn" id="elevenSave">Save &amp; verify</button>
+              <input id="elevenKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your ElevenLabs key" aria-label="ElevenLabs API key">
+              <button type="button" class="btn primary big save" id="elevenSave"><i data-icon="check"></i>Save &amp; verify</button>
             </div>
             <div class="key-ok hidden" id="elevenOk">
               <i data-icon="check"></i>
@@ -148,6 +153,7 @@
           </details>
           <div id="referral-setup"></div>
           <p class="muted" id="disclosure"></p>
+                  <label class="check remember"><input id="remember" type="checkbox"> Remember my keys on this device</label>
         </section>
         <section class="card" id="settingsCard">
           <div class="set-head"><i data-icon="settings"></i><h2>Video Settings</h2></div>
@@ -210,7 +216,6 @@
           <span class="hint">Optional, but it's what makes the script sound like you.</span>
           <textarea id="topic" placeholder="Where were you, who's in it, what happened, anything you want mentioned."></textarea>
         </label>
-        <div class="muted" id="progressText" role="status"></div>
         <button type="button" class="btn primary big" id="analyze"><i data-icon="sparkle"></i>Analyze Clips &amp; Write Script</button>
       </section>
       <section class="card hidden" id="step-script">
@@ -230,21 +235,35 @@
         </div>
       </section>
       <section class="card hidden" id="tools"><h2>Tools we like</h2><div id="tools-list"></div></section>
-      <section class="card help" id="helpCard">
-        <h2>Help &amp; Support</h2>
-        <h3>Getting started</h3>
+      <section class="card hidden" id="moreCard"><h2>More from the makers</h2><p class="muted">Other products from Zero Touch AI.</p><div class="more-grid" id="more-grid"></div></section>
+    </div>
+    <footer class="site-foot">
+      <p>Powered by <a id="owner" target="_blank" rel="noopener noreferrer"></a></p>
+      <p id="makers" class="hidden">More from the makers: <span id="makers-list"></span></p>
+      <p>Your keys stay in your browser and are never sent to this site. <a href="/privacy.html">Privacy Policy</a></p>
+    </footer>
+  </div>
+</div>
+<div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
+  <div class="modal-box help-box">
+    <div class="modal-head"><h2 id="helpTitle">Help &amp; Support</h2><button type="button" class="btn small" id="helpClose" aria-label="Close">Close</button></div>
+    <div class="help">
+      <h3>Getting started</h3>
         <details><summary>Where do I get my keys?</summary><p>A Gemini key is free from Google AI Studio (link in the Your Keys card). An ElevenLabs key comes from your ElevenLabs profile under API keys. Both are yours: VlogMe Free never sees or stores them.</p></details>
         <details><summary>Is my footage private?</summary><p>Your clips stay on your device. A small low-resolution, silent copy of each clip is sent to Google Gemini so it can pick the best moments, and your script text is sent to ElevenLabs for the voice, both under your own accounts.</p></details>
         <details><summary>Why is rendering slow?</summary><p>The video is built inside your browser, so speed depends on your device. Shorter clips, fewer clips and a shorter target length render faster. Keep this tab open while it works.</p></details>
         <details><summary>My phone clip would not load</summary><p>Some phone videos use HEVC. Convert the clip to H.264 MP4 and try again.</p></details>
-      </section>
-      <section class="card hidden" id="moreCard"><h2>More from the makers</h2><p class="muted">Other products from Zero Touch AI.</p><div class="more-grid" id="more-grid"></div></section>
+      <h3>Contact us</h3>
+      <form id="supportForm" class="support-form">
+        <label class="field">Your email<input id="supEmail" type="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <label class="field">How can we help?<textarea id="supMsg" rows="4" placeholder="Tell us what happened and what you expected." required></textarea></label>
+        <div class="row-actions">
+          <button type="submit" class="btn primary">Send message</button>
+          <a class="btn" id="supMailto" href="#">Open in email app</a>
+        </div>
+        <p class="muted" id="supNote" role="status"></p>
+      </form>
     </div>
-    <footer class="site-foot">
-      <p>Your keys stay in your browser and are never sent to this site. <a href="/privacy.html">Privacy Policy</a></p>
-      <p>Powered by <a id="owner" target="_blank" rel="noopener noreferrer"></a></p>
-      <p id="makers" class="hidden">More from the makers: <span id="makers-list"></span></p>
-    </footer>
   </div>
 </div>
 <div class="modal" id="reconnectModal" role="dialog" aria-modal="true" aria-labelledby="reconnectTitle" hidden>
