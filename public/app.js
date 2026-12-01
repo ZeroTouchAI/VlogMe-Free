@@ -2,7 +2,7 @@ import { OWNER, MORE_PROJECTS, LINKS, REFERRALS, DISCLOSURE, SUPPORT_EMAIL } fro
 import { icon } from './icons.js';
 import { STYLES } from './styles-data.js';
 import { getUser, signIn, signOut, ensureToken, loadSettings, saveSettings, hasDrive, tokenValid } from './auth.js';
-import { driveEnabled, pickDriveVideos, downloadDriveFile } from './drive-pick.js';
+import { pickDriveVideos, downloadDriveFile } from './drive-pick.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, attrs = {}, ...kids) => {
@@ -77,27 +77,32 @@ function showQuotaReferral() {
 
 // ---------- keys (browser only) ----------
 const KEYS = { geminiKey: 'vm_gemini', elevenKey: 'vm_eleven', geminiModel: 'vm_model', voice: 'vm_voice' };
-function store() { return $('remember').checked ? localStorage : sessionStorage; }
+// Each service has its own "remember on this device" box, so the two keys are stored independently.
+const GROUPS = { gemini: { remember: 'rememberGemini', ids: ['geminiKey', 'geminiModel'] }, eleven: { remember: 'rememberEleven', ids: ['elevenKey', 'voice'] } };
 function loadSaved() {
   try {
-    const useLocal = localStorage.getItem('vm_gemini') || localStorage.getItem('vm_eleven');
-    $('remember').checked = !!useLocal;
-    const s = useLocal ? localStorage : sessionStorage;
-    for (const [id, k] of Object.entries(KEYS)) {
-      const v = s.getItem(k);
-      if (v && id !== 'voice') $(id).value = v;
+    for (const g of Object.values(GROUPS)) {
+      const useLocal = !!localStorage.getItem(KEYS[g.ids[0]]);
+      $(g.remember).checked = useLocal;
+      const s = useLocal ? localStorage : sessionStorage;
+      for (const id of g.ids) {
+        const v = s.getItem(KEYS[id]);
+        if (v && id !== 'voice') $(id).value = v;
+      }
     }
   } catch { /* storage blocked: fine */ }
 }
 function saveKeys() {
   try {
-    const s = store();
-    const other = s === localStorage ? sessionStorage : localStorage;
-    for (const [id, k] of Object.entries(KEYS)) {
-      other.removeItem(k);
-      const v = $(id).value.trim();
-      if (id === 'voice' && !v) continue; // keep the remembered voice until voices load
-      s.setItem(k, v);
+    for (const g of Object.values(GROUPS)) {
+      const s = $(g.remember).checked ? localStorage : sessionStorage;
+      const other = s === localStorage ? sessionStorage : localStorage;
+      for (const id of g.ids) {
+        other.removeItem(KEYS[id]);
+        const v = $(id).value.trim();
+        if (id === 'voice' && !v) continue; // keep the remembered voice until voices load
+        s.setItem(KEYS[id], v);
+      }
     }
   } catch { /* ignore */ }
 }
@@ -341,7 +346,7 @@ function initKeyUi() {
     $(w + 'Key').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); checkKey(w); } });
     $(w + 'Change').addEventListener('click', () => { showKeyState(w, false); keyMsg(w, ''); $(w + 'Key').focus(); });
   });
-  $('remember').addEventListener('change', () => { if ($('geminiKey').value.trim() || $('elevenKey').value.trim()) saveKeys(); });
+  Object.values(GROUPS).forEach((g) => $(g.remember).addEventListener('change', () => { if ($('geminiKey').value.trim() || $('elevenKey').value.trim()) saveKeys(); }));
 }
 async function tts(text, prev, next) {
   const voice = $('voice').value;
@@ -510,7 +515,6 @@ function initUi() {
   drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); });
   input.addEventListener('change', () => { addFiles(input.files); input.value = ''; });
   $('srcDevice').addEventListener('click', () => input.click());
-  if (driveEnabled) $('srcDrive').classList.remove('hidden');
   $('srcDrive').addEventListener('click', run(addFromDrive));
   initHelp();
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
@@ -614,7 +618,7 @@ function showLogin() { $('app').hidden = true; $('login').hidden = false; }
 function clearKeys() {
   try { for (const k of Object.values(KEYS)) { localStorage.removeItem(k); sessionStorage.removeItem(k); } } catch { /* ignore */ }
   ['geminiKey', 'elevenKey'].forEach((id) => { $(id).value = ''; });
-  $('remember').checked = false;
+  Object.values(GROUPS).forEach((g) => { $(g.remember).checked = false; });
   ['gemini', 'eleven'].forEach((w) => { showKeyState(w, false); keyMsg(w, ''); });
   $('voice').replaceChildren(el('option', { value: '', text: 'Verify your ElevenLabs key first' }));
   keysAutoChecked = false;

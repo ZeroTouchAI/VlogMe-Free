@@ -57,3 +57,12 @@
   .support-form { display: grid; gap: .75rem; }
   .support-form textarea, .support-form input { width: 100%; }
   .support-form p:empty { display: none; }
+
+  /* ---- Drive picker + split key cards ---- */
+  .drive-search { display: flex; gap: .5rem; margin: .5rem 0; }
+  .drive-search input { flex: 1; padding: .55rem .8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; }
+  .drive-list { display: grid; gap: .35rem; max-height: 44dvh; overflow-y: auto; margin: .5rem 0; }
+  .drive-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .7rem; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); cursor: pointer; }
+  .drive-row:hover { border-color: var(--orange); }
+  .drive-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .set-head h2 .muted { font-weight: 500; font-size: .85em; }
