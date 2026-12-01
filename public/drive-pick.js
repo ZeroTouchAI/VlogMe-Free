@@ -49,7 +49,7 @@ async function listVideos(tk, query, pageToken) {
   const safe = query.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   const q = `mimeType contains 'video/' and trashed = false${safe ? ` and name contains '${safe}'` : ''}`;
   const u = new URL(API);
-  u.search = new URLSearchParams({ q, orderBy: 'modifiedTime desc', pageSize: '30', fields: 'nextPageToken,files(id,name,size,mimeType,modifiedTime)', ...(pageToken ? { pageToken } : {}) });
+  u.search = new URLSearchParams({ q, orderBy: 'modifiedTime desc', pageSize: '30', fields: 'nextPageToken,files(id,name,size,mimeType,modifiedTime,thumbnailLink)', ...(pageToken ? { pageToken } : {}) });
   const r = await fetch(u, { headers: { Authorization: `Bearer ${tk}` } });
   if (r.status === 401) { token = null; throw new Error('Your Google Drive access expired. Close this and try again.'); }
   if (!r.ok) throw new Error(r.status === 403 ? 'Google blocked Drive access for this app. Make sure the Google Drive permission was allowed.' : `Google Drive error ${r.status}.`);
@@ -84,10 +84,18 @@ export async function pickDriveVideos() {
           cb.type = 'checkbox';
           cb.checked = chosen.has(f.id);
           cb.addEventListener('change', () => { cb.checked ? chosen.set(f.id, { id: f.id, name: f.name, size: Number(f.size) || 0, mime: f.mimeType }) : chosen.delete(f.id); refreshAdd(); });
+          const th = document.createElement('span'); th.className = 'drive-thumb'; th.setAttribute('aria-hidden', 'true');
+          if (f.thumbnailLink) {
+            const im = document.createElement('img');
+            im.alt = ''; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer';
+            im.onerror = () => im.remove();
+            im.src = f.thumbnailLink.replace(/=s\d+$/, '=s220');
+            th.append(im);
+          }
           const name = document.createElement('span'); name.className = 'drive-name'; name.textContent = f.name;
           const meta = document.createElement('small'); meta.className = 'muted';
           meta.textContent = [f.size ? fmtSize(Number(f.size)) : '', f.modifiedTime ? new Date(f.modifiedTime).toLocaleDateString() : ''].filter(Boolean).join(' · ');
-          row.append(cb, name, meta);
+          row.append(cb, th, name, meta);
           list.append(row);
         }
         nextToken = d.nextPageToken || null;

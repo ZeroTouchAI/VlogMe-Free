@@ -465,12 +465,41 @@ function drawFormats() {
     return b;
   }));
 }
+// Small preview frame for each added clip, grabbed in the browser (nothing is uploaded).
+const thumbCache = new WeakMap();
+function makeThumb(file) {
+  if (thumbCache.has(file)) return thumbCache.get(file);
+  const p = new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    let done = false;
+    const end = (val) => { if (done) return; done = true; clearTimeout(timer); URL.revokeObjectURL(url); v.removeAttribute('src'); v.load(); resolve(val); };
+    const timer = setTimeout(() => end(null), 10000);
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
+    v.onerror = () => end(null);
+    v.onloadedmetadata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 2); };
+    v.onseeked = () => {
+      try {
+        const w = 160, h = Math.max(1, Math.round((w * (v.videoHeight || 9)) / (v.videoWidth || 16)));
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(v, 0, 0, w, h);
+        end(c.toDataURL('image/jpeg', 0.7));
+      } catch { end(null); }
+    };
+    v.src = url;
+  });
+  thumbCache.set(file, p);
+  return p;
+}
 function drawFiles() {
   $('files').replaceChildren(...state.picked.map((f, i) => {
     const rm = el('button', { type: 'button', class: 'x', 'aria-label': `Remove ${f.name}` });
     rm.append(icon('x'));
     rm.addEventListener('click', () => { state.picked.splice(i, 1); drawFiles(); });
-    return el('li', {}, el('span', { class: 'pos', text: String(i + 1) }), el('b', { class: 'fname', text: f.name }), el('small', { class: 'muted', text: (f.size / 1e6).toFixed(1) + ' MB' }), rm);
+    const th = el('span', { class: 'thumb', 'aria-hidden': 'true' });
+    th.append(icon('video'));
+    makeThumb(f).then((u) => { if (u && th.isConnected) { const im = el('img', { alt: '' }); im.src = u; th.replaceChildren(im); } });
+    return el('li', {}, el('span', { class: 'pos', text: String(i + 1) }), th, el('b', { class: 'fname', text: f.name }), el('small', { class: 'muted', text: (f.size / 1e6).toFixed(1) + ' MB' }), rm);
   }));
 }
 function addFiles(list) {
