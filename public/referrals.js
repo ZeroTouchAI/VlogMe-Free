@@ -13,7 +13,7 @@ export const MORE_PROJECTS = [
   { name: 'Effortless Social Media', url: 'https://effortlesssocialmedia.zerotouchai.com/?utm_source=vlogme&utm_medium=referral', blurb: 'Social media on autopilot. AI finds and creates on-brand content, you approve it, and it posts for you.' },
   { name: 'Effortless Cold Calling', url: 'https://effortlesscoldcalling.zerotouchai.com/?utm_source=vlogme&utm_medium=referral', blurb: 'AI agents call and qualify leads for you, then flag the interested ones so you can follow up.' },
   { name: 'Effortless UGC', url: 'https://effortlessugc.netlify.app/?utm_source=vlogme&utm_medium=referral', blurb: 'Turn one product photo into an on-brand, UGC-style ad shot in about a minute.' },
-  { name: 'ManyReply', url: 'https://manyreply-free-docs.vercel.app/?utm_source=vlogme&utm_medium=referral', blurb: 'Free and open source. Pick a keyword; anyone who comments it on your Instagram post gets your link by DM, with a follow-first gate, link tracking, a DM inbox and analytics.' },
+  { name: 'ManyReply', url: 'https://manyreply-free-docs.vercel.app/?utm_source=vlogme&utm_medium=referral', blurb: 'A free, open-source "comment a word, get the link" funnel for Instagram. Anyone who comments your word gets your link by DM, with a follow-first gate. Bring your own Zernio and AI keys.' },
   { name: 'Higgsview', url: 'https://higgsview.vercel.app/?utm_source=vlogme&utm_medium=referral', blurb: 'A free, open-source AI video and image studio. Bring your own Kie.ai key and pay raw per-generation prices, with no subscription.' },
 ];
 

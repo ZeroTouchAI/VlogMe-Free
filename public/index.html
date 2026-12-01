@@ -116,6 +116,20 @@
                 <input id="elevenKey" type="password" autocomplete="off" spellcheck="false">
                 <span class="muted" id="elevenHelp"></span>
               </label>
+              <details class="keyhelp" id="elevenGuide">
+                <summary>How do I get an ElevenLabs key? (2 minutes)</summary>
+                <ol>
+                  <li>Make a free ElevenLabs account with the link above, or log in if you already have one.</li>
+                  <li>Open <b>Developers</b>, then the <b>API Keys</b> tab, and click <b>Create API key</b>. Name it anything, like &ldquo;VlogMe&rdquo;.</li>
+                  <li>Turn <b>Restrict Key</b> on. Then set only these two, and leave every other row on <b>No Access</b>:
+                    <div class="need"><span><b>Text to Speech</b> &rarr; <b>Access</b></span><span><b>Voices</b> &rarr; <b>Read</b></span></div>
+                    <span class="muted">VlogMe only needs to list your voices and turn your script into speech. Nothing else.</span>
+                  </li>
+                  <li>Leave <b>Restrict by IP address</b> off, because your address changes and ElevenLabs would block you. Leave <b>Auto-disable if leaked</b> on. <b>Expire After</b> can stay on Never. If you want a spending cap, set a credit limit.</li>
+                  <li>Create the key, copy it right away, paste it above, and click <b>Save &amp; verify</b>.</li>
+                </ol>
+                <p class="muted">Short on time? You can also leave Restrict Key off. It works, but the key then has access to everything in your account.</p>
+              </details>
               <button type="button" class="btn" id="elevenSave">Save &amp; verify</button>
             </div>
             <div class="key-ok hidden" id="elevenOk">

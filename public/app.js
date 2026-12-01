@@ -293,6 +293,8 @@ async function checkKey(which, quiet = false) {
     const network = e instanceof TypeError;
     if (quiet && network) keyMsg(which, '');
     else keyMsg(which, network ? `Could not reach ${which === 'gemini' ? 'Google Gemini' : 'ElevenLabs'}. Check your connection or ad blocker and try again.` : (e.message || String(e)), true);
+    // A restricted ElevenLabs key: open the "how do I get a key" note so the fix is right there.
+    if (which === 'eleven' && !network && /restricted/.test(e.message || '')) $('elevenGuide').open = true;
     return false;
   } finally { btn.disabled = wasDisabled; }
 }
