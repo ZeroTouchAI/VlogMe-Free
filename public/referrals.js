@@ -7,7 +7,7 @@
 export const OWNER = { name: 'Zero Touch AI', url: 'https://zerotouchai.com' };
 
 // Where the Help & Support message form sends mail. Leave '' to hide the contact form.
-export const SUPPORT_EMAIL = '';
+export const SUPPORT_EMAIL = 'info@zerotouchai.com';
 
 // "More from the makers" line in the footer. Leave empty and it stays hidden.
 // { name: 'Project name', url: 'https://...', blurb: 'One line about it.' }
