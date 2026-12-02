@@ -153,7 +153,7 @@ function parseTime(t) {
   return p.reduce((a, x) => a * 60 + x, 0);
 }
 function fmt(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return `${m}:${String(s).padStart(2, '0')}`; }
-function setBusy(b) { state.busy = b; ['analyze', 'render', 'geminiSave', 'elevenSave', 'srcDrive'].forEach((id) => ($(id).disabled = b)); }
+function setBusy(b) { state.busy = b; ['analyze', 'render', 'geminiSave', 'elevenSave', 'srcDrive', 'addMoreDevice', 'addMoreDrive'].forEach((id) => ($(id).disabled = b)); }
 
 // ---------- ffmpeg.wasm ----------
 async function getFFmpeg() {
@@ -222,7 +222,7 @@ async function analyze() {
   log('Writing your script...');
   const catalog = state.moments.map((m) => `${m.id} | clip "${state.clips[m.clip].file.name}" ${fmt(m.start)}-${fmt(m.end)} | ${m.what}`).join('\n');
   const words = Math.round(Number($('length').value || 60) * 2.5);
-  const prompt = `You write narration for a personal vlog. Video style: ${STYLES[state.style].guide} Tone: ${$('tone').value}. Topic notes from the creator: ${$('topic').value.trim() || '(none)'}.\nAvailable moments:\n${catalog}\n\nReturn JSON: {"title": string, "description": string, "segments": [{"moment": string, "narration": string}]}.\nRules: first person, spoken style, about ${words} words of narration in total; use each moment at most once, in an order that tells a story; 1 to 3 sentences per segment; narration is only the words to be spoken (no emojis, no stage directions); only describe what the moment descriptions support.`;
+  const prompt = `You write narration for a personal vlog. Video style: ${STYLES[state.style].guide} Tone: ${$('tone').value}. Topic notes from the creator: ${$('topic').value.trim() || '(none)'}.\nAvailable moments:\n${catalog}\n\nReturn JSON: {"title": string, "description": string, "segments": [{"moment": string, "narration": string}]}.\nRules: first person, spoken style, about ${words} words of narration in total; use each moment at most once; the moments are listed in the order the creator arranged their clips, so keep that order (moments from the same clip stay in time order) unless the story clearly cannot work that way; 1 to 3 sentences per segment; narration is only the words to be spoken (no emojis, no stage directions); only describe what the moment descriptions support.`;
   const plan = await gemini([{ text: prompt }]);
   const segs = (plan.segments || []).filter((s) => state.moments.some((m) => m.id === s.moment) && String(s.narration || '').trim());
   if (!segs.length) throw new Error('The script came back empty. Try again.');
@@ -491,7 +491,51 @@ function makeThumb(file) {
   thumbCache.set(file, p);
   return p;
 }
+function moveFile(from, to, focusSel) {
+  if (to < 0 || to >= state.picked.length || from === to) return;
+  const [f] = state.picked.splice(from, 1);
+  state.picked.splice(to, 0, f);
+  drawFiles();
+  const row = $('files').children[to];
+  const btn = row && row.querySelector(focusSel);
+  (btn && !btn.disabled ? btn : row?.querySelector('.grip'))?.focus();
+}
+// Drag a row by its handle (mouse, pen or touch). The DOM is reordered live; the new order is committed on release.
+function startDrag(e, li) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  e.preventDefault();
+  const ul = $('files'), grip = e.currentTarget;
+  const natTop = () => { const t = li.style.transform; li.style.transform = ''; const top = li.getBoundingClientRect().top; li.style.transform = t; return top; };
+  const grab = e.clientY - natTop();
+  let y = e.clientY, raf = 0, over = false;
+  try { grip.setPointerCapture(e.pointerId); } catch { /* synthetic or already-ended pointer: dragging still works on the handle */ }
+  li.classList.add('dragging');
+  const place = () => { li.style.transform = `translateY(${y - grab - natTop()}px)`; };
+  const frame = () => {
+    const box = ul.getBoundingClientRect();
+    if (y < box.top + 36) ul.scrollTop -= 14; else if (y > box.bottom - 36) ul.scrollTop += 14;
+    place();
+    const mid = y - grab + li.offsetHeight / 2;
+    const prev = li.previousElementSibling, next = li.nextElementSibling;
+    if (prev && mid < prev.getBoundingClientRect().top + prev.offsetHeight / 2) { ul.insertBefore(li, prev); place(); }
+    else if (next && mid > next.getBoundingClientRect().top + next.offsetHeight / 2) { ul.insertBefore(li, next.nextSibling); place(); }
+    if (!over) raf = requestAnimationFrame(frame);
+  };
+  // Listen on window: moving the row in the DOM drops pointer capture, so the handle itself can miss pointerup.
+  const move = (ev) => { if (ev.pointerId === e.pointerId) y = ev.clientY; };
+  const end = (ev) => {
+    if (ev && ev.pointerId !== e.pointerId) return;
+    over = true; cancelAnimationFrame(raf);
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+    li.classList.remove('dragging'); li.style.transform = '';
+    state.picked = [...ul.children].map((x) => x._file);
+    drawFiles();
+  };
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+  raf = requestAnimationFrame(frame);
+}
 function drawFiles() {
+  const n = state.picked.length;
   $('files').replaceChildren(...state.picked.map((f, i) => {
     const rm = el('button', { type: 'button', class: 'x', 'aria-label': `Remove ${f.name}` });
     rm.append(icon('x'));
@@ -499,8 +543,23 @@ function drawFiles() {
     const th = el('span', { class: 'thumb', 'aria-hidden': 'true' });
     th.append(icon('video'));
     makeThumb(f).then((u) => { if (u && th.isConnected) { const im = el('img', { alt: '' }); im.src = u; th.replaceChildren(im); } });
-    return el('li', {}, el('span', { class: 'pos', text: String(i + 1) }), th, el('b', { class: 'fname', text: f.name }), el('small', { class: 'muted', text: (f.size / 1e6).toFixed(1) + ' MB' }), rm);
+    const grip = el('button', { type: 'button', class: 'grip', title: 'Drag to reorder', 'aria-label': `Reorder ${f.name}. Drag, or press the up and down arrow keys.`, text: '\u22EE\u22EE' });
+    const up = el('button', { type: 'button', class: 'mv mv-up', 'aria-label': `Move ${f.name} up`, text: '\u25B2' });
+    const down = el('button', { type: 'button', class: 'mv mv-down', 'aria-label': `Move ${f.name} down`, text: '\u25BC' });
+    up.disabled = i === 0; down.disabled = i === n - 1;
+    up.addEventListener('click', () => moveFile(i, i - 1, '.mv-up'));
+    down.addEventListener('click', () => moveFile(i, i + 1, '.mv-down'));
+    grip.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowUp') { e.preventDefault(); moveFile(i, i - 1, '.grip'); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); moveFile(i, i + 1, '.grip'); }
+    });
+    const li = el('li', {}, el('span', { class: 'pos', text: String(i + 1) }), grip, th, el('b', { class: 'fname', text: f.name }), el('small', { class: 'muted', text: (f.size / 1e6).toFixed(1) + ' MB' }), up, down, rm);
+    li._file = f;
+    grip.addEventListener('pointerdown', (e) => startDrag(e, li));
+    return li;
   }));
+  $('addMore').hidden = n === 0;
+  $('orderHint').hidden = n < 2;
 }
 function addFiles(list) {
   for (const f of list) {
@@ -545,6 +604,8 @@ function initUi() {
   input.addEventListener('change', () => { addFiles(input.files); input.value = ''; });
   $('srcDevice').addEventListener('click', () => input.click());
   $('srcDrive').addEventListener('click', run(addFromDrive));
+  $('addMoreDevice').addEventListener('click', () => input.click());
+  $('addMoreDrive').addEventListener('click', run(addFromDrive));
   initHelp();
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
     document.getElementById(b.dataset.go)?.scrollIntoView({ behavior: 'smooth', block: 'start' });

@@ -76,3 +76,14 @@
   .drive-thumb::before { content: "No preview"; font-size: .68rem; }
   .drive-thumb:has(img)::before { content: none; }
   ul.files .thumb svg { width: 18px; height: 18px; }
+
+  /* ---- reorder clips ---- */
+  .order-hint { margin: .7rem 0 0; font-size: .85rem; }
+  .add-more { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
+  ul.files .grip { flex: none; width: 1.7rem; height: 2rem; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 1.1rem; line-height: 1; cursor: grab; touch-action: none; user-select: none; letter-spacing: -.15em; }
+  ul.files .grip:hover, ul.files .grip:focus-visible { color: var(--ink); background: var(--field); }
+  ul.files .mv { flex: none; width: 1.7rem; height: 1.7rem; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--muted); font-size: .65rem; cursor: pointer; }
+  ul.files .mv:hover:not(:disabled) { color: var(--ink); border-color: var(--orange); }
+  ul.files .mv:disabled { opacity: .25; cursor: default; }
+  ul.files li.dragging { position: relative; z-index: 3; background: var(--raised); border-radius: 10px; box-shadow: 0 10px 28px rgb(0 0 0 / .45); cursor: grabbing; }
+  ul.files li.dragging .grip { cursor: grabbing; }
