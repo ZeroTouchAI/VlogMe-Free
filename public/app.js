@@ -2,7 +2,8 @@ import { OWNER, MORE_PROJECTS, LINKS, REFERRALS, DISCLOSURE, SUPPORT_EMAIL } fro
 import { icon } from './icons.js';
 import { STYLES } from './styles-data.js';
 import { getUser, signIn, signOut, ensureToken, loadSettings, saveSettings, hasDrive, tokenValid } from './auth.js';
-import { pickDriveVideos, downloadDriveFile } from './drive-pick.js';
+import { pickDriveMedia, downloadDriveFile } from './drive-pick.js';
+import { pickPhotosItems, downloadPhotosItem } from './photos-pick.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, attrs = {}, ...kids) => {
@@ -20,7 +21,7 @@ const FORMATS = {
   portrait: { ratio: '4:5', use: 'Instagram feed', w: 20, h: 25, dims: [720, 900] },
   shorts: { ratio: '9:16', use: 'Shorts, Reels, TikTok', w: 16, h: 28, dims: [720, 1280] },
 };
-const LIMITS = { clips: 12, totalBytes: 800e6, proxyBytes: 14e6 };
+const LIMITS = { clips: 20, totalBytes: 800e6, proxyBytes: 14e6 };
 
 // ---------- referrals / links ----------
 function refLink(r) {
@@ -108,8 +109,7 @@ function saveKeys() {
 }
 
 // ---------- helpers ----------
-const PROG_STEPS = ['script', 'render', 'done'];
-function setProgress(pct, title, sub, st = 'busy', step) {
+function setProgress(pct, title, sub, st = 'busy') {
   const box = $('progStatus'); if (!box) return;
   box.dataset.state = st;
   $('progTitle').textContent = title; $('progSub').textContent = sub || '';
@@ -117,29 +117,44 @@ function setProgress(pct, title, sub, st = 'busy', step) {
   $('progBar').style.width = p + '%'; $('progPct').textContent = p + '%';
   $('progTrack').setAttribute('aria-valuenow', String(p));
   $('progTrack').dataset.state = st;
-  if (step) {
-    const at = PROG_STEPS.indexOf(step);
-    document.querySelectorAll('#progSteps li').forEach((li, i) => {
-      li.className = st === 'done' || i < at ? 'done' : i === at ? (st === 'error' ? 'err' : 'now') : '';
-    });
-  }
 }
 function progressFrom(m) {
   let x;
-  if ((x = /^Clip (\d+)\/(\d+)/.exec(m))) { const i = +x[1], n = +x[2]; setProgress(5 + ((i - 1) / n) * 65, `Analyzing clip ${i} of ${n}`, 'Gemini is picking the best moments.', 'busy', 'script'); }
-  else if (/^Loading video engine/.test(m)) setProgress(3, 'Loading video engine', 'About 30 MB, first time only.', 'busy', 'script');
+  if ((x = /^Item (\d+)\/(\d+)/.exec(m))) { const i = +x[1], n = +x[2]; setProgress(5 + ((i - 1) / n) * 65, `Looking at item ${i} of ${n}`, 'Gemini is picking the best moments.', 'busy'); }
+  else if (/^Loading video engine/.test(m)) setProgress(3, 'Loading video engine', 'About 30 MB, first time only.', 'busy');
   else if (/^Gemini is busy/.test(m)) $('progSub').textContent = m;
-  else if (/^Writing your script/.test(m)) setProgress(80, 'Writing your script', 'Almost there.', 'busy', 'script');
-  else if (/^Script ready/.test(m)) setProgress(100, 'Script ready', 'Review it below, then press Render.', 'ok', 'render');
-  else if ((x = /^Segment (\d+)\/(\d+)/.exec(m))) { const i = +x[1], n = +x[2]; setProgress(5 + ((i - 1) / n) * 80, `Building segment ${i} of ${n}`, /narration/.test(m) ? 'Recording the voice.' : 'Cutting the video.', 'busy', 'render'); }
-  else if (/^Joining/.test(m)) setProgress(88, 'Joining segments', '', 'busy', 'render');
-  else if (/^Mixing/.test(m)) setProgress(94, 'Mixing in your music', '', 'busy', 'render');
-  else if (/^Done!/.test(m)) setProgress(100, 'Your video is ready', 'Download it below.', 'done', 'done');
+  else if (/^Writing your script/.test(m)) setProgress(80, 'Writing your script', 'Almost there.', 'busy');
+  else if (/^Script ready/.test(m)) setProgress(100, 'Script ready', 'Review it below, then press Render.', 'ok');
+  else if ((x = /^Segment (\d+)\/(\d+)/.exec(m))) { const i = +x[1], n = +x[2]; setProgress(5 + ((i - 1) / n) * 80, `Building segment ${i} of ${n}`, /narration/.test(m) ? 'Recording the voice.' : 'Building the scene.', 'busy'); }
+  else if (/^Joining/.test(m)) setProgress(88, 'Joining segments', '', 'busy');
+  else if (/^Mixing/.test(m)) setProgress(94, 'Mixing in your music', '', 'busy');
+  else if (/^Done!/.test(m)) setProgress(100, 'Your video is ready', 'Download it below.', 'done');
   else if (/^Error:/.test(m)) { const b = $('progStatus'); if (b) { b.dataset.state = 'error'; $('progTitle').textContent = 'Something went wrong'; $('progSub').textContent = m.replace(/^Error:\s*/, ''); $('progTrack').dataset.state = 'error'; } }
   else if (/^(Downloading|Skipped|Added|No new)/.test(m)) $('progSub').textContent = m;
 }
 const log = (m) => { progressFrom(m); const l = $('log'); l.textContent += m + '\n'; l.scrollTop = l.scrollHeight; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const PHOTO_EXT = /\.(jpe?g|png|webp)$/i, VIDEO_EXT = /\.(mp4|mov|m4v|webm|mkv)$/i, HEIC_EXT = /\.(heic|heif)$/i;
+function kindOf(f) {
+  if (/^image\/hei[cf]/.test(f.type) || HEIC_EXT.test(f.name)) return 'heic';
+  if (/^image\/(jpeg|png|webp)$/.test(f.type) || PHOTO_EXT.test(f.name)) return 'photo';
+  if (/^video\//.test(f.type) || VIDEO_EXT.test(f.name)) return 'video';
+  return '';
+}
+// Decodes a photo (respecting phone rotation) and re-encodes it as a JPEG no larger than maxDim.
+async function prepPhoto(file, maxDim) {
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch { throw new Error(`Could not read ${file.name}. Use a JPG, PNG or WebP photo.`); }
+  const sc = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
+  const w = Math.max(2, Math.round(bmp.width * sc)), h = Math.max(2, Math.round(bmp.height * sc));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(bmp, 0, 0, w, h);
+  bmp.close?.();
+  const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.88));
+  if (!blob) throw new Error(`Could not read ${file.name}. Use a JPG, PNG or WebP photo.`);
+  return new Uint8Array(await blob.arrayBuffer());
+}
 function extOf(name) { const m = /\.([a-z0-9]{2,4})$/i.exec(name); return m ? m[1].toLowerCase() : 'mp4'; }
 function toB64(u8) {
   let s = '';
@@ -153,7 +168,7 @@ function parseTime(t) {
   return p.reduce((a, x) => a * 60 + x, 0);
 }
 function fmt(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return `${m}:${String(s).padStart(2, '0')}`; }
-function setBusy(b) { state.busy = b; ['analyze', 'render', 'geminiSave', 'elevenSave', 'srcDrive', 'addMoreDevice', 'addMoreDrive'].forEach((id) => ($(id).disabled = b)); }
+function setBusy(b) { state.busy = b; ['analyze', 'render', 'geminiSave', 'elevenSave', 'srcDrive', 'srcPhotos', 'addMoreDevice', 'addMoreDrive', 'addMorePhotos'].forEach((id) => ($(id).disabled = b)); }
 
 // ---------- ffmpeg.wasm ----------
 async function getFFmpeg() {
@@ -193,22 +208,31 @@ async function gemini(parts) {
     return JSON.parse(txt.replace(/^```json\s*|```\s*$/g, '').trim());
   }
 }
+const PHOTO_PROMPT = 'This is one photo from a personal vlog. Return JSON: {"what": string}. "what" is one plain sentence describing what is visible.';
 const ANALYZE_PROMPT = 'This is a low-resolution silent copy of one clip from a personal vlog. Return JSON: {"summary": string, "moments": [{"start": "MM:SS", "end": "MM:SS", "what": string}]}. Pick the 1 to 4 most interesting, non-overlapping moments, each 3 to 15 seconds long. Times must be inside the clip. "what" is one plain sentence describing what is visible.';
 
 async function analyze() {
   const files = [...state.picked];
   if (!$('geminiKey').value.trim()) throw new Error('Add your Gemini key first (Your Keys > Save & verify).');
   if (!keyOk.gemini && !(await checkKey('gemini'))) throw new Error('Your Gemini key could not be verified. See the message under Your Keys.');
-  if (!files.length) throw new Error('Choose at least one video clip.');
-  if (files.length > LIMITS.clips) throw new Error(`Please use ${LIMITS.clips} clips or fewer.`);
+  if (!files.length) throw new Error('Choose at least one video or photo.');
+  if (files.length > LIMITS.clips) throw new Error(`Please use ${LIMITS.clips} items or fewer.`);
   if (files.reduce((a, f) => a + f.size, 0) > LIMITS.totalBytes) throw new Error('Footage is over about 800 MB. Trim or pick fewer clips; browsers run out of memory beyond that.');
   saveKeys();
   $('log').textContent = '';
-  state.clips = files.map((f, i) => ({ file: f, name: `in${i}.${extOf(f.name)}` }));
+  state.clips = files.map((f, i) => ({ file: f, photo: kindOf(f) === 'photo', name: `in${i}.${extOf(f.name)}` }));
+  const [fw, fh] = FORMATS[state.format].dims;
   state.moments = [];
   for (let i = 0; i < state.clips.length; i++) {
     const c = state.clips[i];
-    log(`Clip ${i + 1}/${files.length}: preparing ${c.file.name}`);
+    log(`Item ${i + 1}/${files.length}: preparing ${c.file.name}`);
+    if (c.photo) {
+      c.bytes = await prepPhoto(c.file, Math.min(1920, Math.max(fw, fh)));
+      log('Gemini is looking at it...');
+      const res = await gemini([{ inline_data: { mime_type: 'image/jpeg', data: toB64(c.bytes) } }, { text: PHOTO_PROMPT }]);
+      state.moments.push({ id: `c${i}m0`, clip: i, start: 0, end: 4, what: String(res.what || 'A photo.'), photo: true });
+      continue;
+    }
     const proxy = await makeProxy(c, i);
     if (proxy.length > LIMITS.proxyBytes) throw new Error(`${c.file.name} is too long to analyze. Trim it to a few minutes.`);
     log('Gemini is watching it...');
@@ -218,11 +242,11 @@ async function analyze() {
       if (Number.isFinite(s) && Number.isFinite(e) && e > s) state.moments.push({ id: `c${i}m${j}`, clip: i, start: s, end: e, what: String(m.what || '') });
     });
   }
-  if (!state.moments.length) throw new Error('Gemini did not find usable moments. Try different clips.');
+  if (!state.moments.length) throw new Error('Gemini did not find usable moments. Try different clips or photos.');
   log('Writing your script...');
-  const catalog = state.moments.map((m) => `${m.id} | clip "${state.clips[m.clip].file.name}" ${fmt(m.start)}-${fmt(m.end)} | ${m.what}`).join('\n');
+  const catalog = state.moments.map((m) => `${m.id} | ${m.photo ? `photo "${state.clips[m.clip].file.name}"` : `clip "${state.clips[m.clip].file.name}" ${fmt(m.start)}-${fmt(m.end)}`} | ${m.what}`).join('\n');
   const words = Math.round(Number($('length').value || 60) * 2.5);
-  const prompt = `You write narration for a personal vlog. Video style: ${STYLES[state.style].guide} Tone: ${$('tone').value}. Topic notes from the creator: ${$('topic').value.trim() || '(none)'}.\nAvailable moments:\n${catalog}\n\nReturn JSON: {"title": string, "description": string, "segments": [{"moment": string, "narration": string}]}.\nRules: first person, spoken style, about ${words} words of narration in total; use each moment at most once; the moments are listed in the order the creator arranged their clips, so keep that order (moments from the same clip stay in time order) unless the story clearly cannot work that way; 1 to 3 sentences per segment; narration is only the words to be spoken (no emojis, no stage directions); only describe what the moment descriptions support.`;
+  const prompt = `You write narration for a personal vlog. Video style: ${STYLES[state.style].guide} Tone: ${$('tone').value}. Topic notes from the creator: ${$('topic').value.trim() || '(none)'}.\nAvailable moments:\n${catalog}\n\nReturn JSON: {"title": string, "description": string, "segments": [{"moment": string, "narration": string}]}.\nRules: first person, spoken style, about ${words} words of narration in total; use each moment at most once; the moments are listed in the order the creator arranged their clips and photos, so keep that order (moments from the same clip stay in time order) unless the story clearly cannot work that way; 1 to 3 sentences per segment; narration is only the words to be spoken (no emojis, no stage directions); only describe what the moment descriptions support.`;
   const plan = await gemini([{ text: prompt }]);
   const segs = (plan.segments || []).filter((s) => state.moments.some((m) => m.id === s.moment) && String(s.narration || '').trim());
   if (!segs.length) throw new Error('The script came back empty. Try again.');
@@ -239,7 +263,7 @@ function showPlan(title, desc, segs) {
     const del = el('button', { type: 'button', text: 'Remove' });
     const ta = el('textarea', { rows: '3' });
     ta.value = String(s.narration).trim();
-    const row = el('div', { class: 'seg', 'data-moment': m.id }, el('div', { class: 'meta' }, el('span', { text: `${state.clips[m.clip].file.name} ${fmt(m.start)}-${fmt(m.end)}: ${m.what}` }), del), ta);
+    const row = el('div', { class: 'seg', 'data-moment': m.id }, el('div', { class: 'meta' }, el('span', { text: m.photo ? `${state.clips[m.clip].file.name} (photo): ${m.what}` : `${state.clips[m.clip].file.name} ${fmt(m.start)}-${fmt(m.end)}: ${m.what}` }), del), ta);
     del.addEventListener('click', () => row.remove());
     box.append(row);
   });
@@ -247,13 +271,17 @@ function showPlan(title, desc, segs) {
   $('step-script').scrollIntoView({ behavior: 'smooth' });
 }
 
+// The voice choice follows the ElevenLabs card's own "remember" box.
+const store = () => ($('rememberEleven').checked ? localStorage : sessionStorage);
+
 // ---------- ElevenLabs ----------
 // Turns an ElevenLabs error response into a plain-English message.
 async function elevenError(r, text) {
-  let status = '', detail = '';
+  let status = '', detail = '', d0 = null;
   try {
     const j = JSON.parse(text ?? await r.clone().text());
     const d = j.detail;
+    d0 = d;
     status = (d && d.status) || '';
     detail = (d && d.message) || (typeof d === 'string' ? d : '');
   } catch { /* not JSON */ }
@@ -261,17 +289,38 @@ async function elevenError(r, text) {
   if (r.status === 401 && /quota|credit|limit/i.test(status + detail)) return 'Your ElevenLabs plan is out of credits.';
   if (r.status === 401) return 'ElevenLabs did not accept this key. Copy it again from your ElevenLabs profile (API keys).';
   if (r.status === 429) return 'ElevenLabs says too many requests right now. Wait a minute and try again.';
-  return `ElevenLabs error ${r.status}.`;
+  const more = detail || (Array.isArray(d0) ? d0.map((x) => x && x.msg).filter(Boolean).join('; ') : '');
+  return `ElevenLabs error ${r.status}${more ? `: ${String(more).slice(0, 160)}` : '.'} Try Save & verify again, and if it keeps happening check the key under ElevenLabs > API keys.`;
 }
 async function verifyEleven() {
   const key = $('elevenKey').value.trim();
   if (!key) throw new Error('Paste your ElevenLabs key first.');
-  const r = await fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': key } });
-  if (!r.ok) throw new Error(await elevenError(r));
-  const j = await r.json();
+  const headers = { 'xi-api-key': key };
+  // /v2/voices is the current endpoint (the old /v1/voices stops working on accounts with 500+ voices).
+  const voices = [];
+  let token = '', ok = false;
+  for (let page = 0; page < 10; page++) {
+    const u = new URL('https://api.elevenlabs.io/v2/voices');
+    u.search = new URLSearchParams({ page_size: '100', include_total_count: 'false', ...(token ? { next_page_token: token } : {}) });
+    const r = await fetch(u, { headers });
+    if (!r.ok) {
+      if (page === 0 && [404, 405].includes(r.status)) break; // fall back to the old endpoint below
+      throw new Error(await elevenError(r));
+    }
+    ok = true;
+    const j = await r.json();
+    voices.push(...(j.voices || []));
+    if (!j.has_more || !j.next_page_token) break;
+    token = j.next_page_token;
+  }
+  if (!ok) {
+    const r = await fetch('https://api.elevenlabs.io/v1/voices', { headers });
+    if (!r.ok) throw new Error(await elevenError(r));
+    voices.push(...((await r.json()).voices || []));
+  }
   const sel = $('voice');
   sel.replaceChildren();
-  (j.voices || []).forEach((v) => sel.append(el('option', { value: v.voice_id, text: v.name })));
+  voices.forEach((v) => sel.append(el('option', { value: v.voice_id, text: v.name })));
   if (!sel.options.length) sel.append(el('option', { value: '', text: 'No voices on this account' }));
   try { const saved = store().getItem(KEYS.voice); if (saved) sel.value = saved; } catch { /* ignore */ }
   if (state.pendingVoice && [...sel.options].some((o) => o.value === state.pendingVoice)) sel.value = state.pendingVoice;
@@ -407,8 +456,23 @@ async function render() {
     catch (e) { if (e.quota) showQuotaReferral(); throw e; }
     const dur = await audioDuration(audio);
     await ff.writeFile(`a${i}.mp3`, audio);
-    log(`Segment ${i + 1}/${rows.length}: cutting video (${dur.toFixed(1)}s)...`);
-    const code = await ff.exec(['-ss', String(moment.start), '-i', state.clips[moment.clip].name, '-i', `a${i}.mp3`, '-t', dur.toFixed(2), '-vf', vf, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '28', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2', `s${i}.mp4`]);
+    let code;
+    if (moment.photo) {
+      log(`Segment ${i + 1}/${rows.length}: building photo scene (${dur.toFixed(1)}s)...`);
+      await ff.writeFile(`ph${i}.jpg`, state.clips[moment.clip].bytes);
+      const n = Math.max(1, Math.round(dur * 30));
+      // A slow zoom (Ken Burns) so a still photo feels alive. If that filter fails, fall back to a still.
+      const pvf = `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,zoompan=z='1+0.08*on/${n}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=30,format=yuv420p`;
+      const still = `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p`;
+      for (const f of [pvf, still]) {
+        code = await ff.exec(['-framerate', '30', '-loop', '1', '-i', `ph${i}.jpg`, '-i', `a${i}.mp3`, '-t', dur.toFixed(2), '-vf', f, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '28', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2', `s${i}.mp4`]);
+        if (code === 0) break;
+      }
+      await ff.deleteFile(`ph${i}.jpg`);
+    } else {
+      log(`Segment ${i + 1}/${rows.length}: cutting video (${dur.toFixed(1)}s)...`);
+      code = await ff.exec(['-ss', String(moment.start), '-i', state.clips[moment.clip].name, '-i', `a${i}.mp3`, '-t', dur.toFixed(2), '-vf', vf, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '28', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2', `s${i}.mp4`]);
+    }
     if (code !== 0) throw new Error(`Rendering segment ${i + 1} failed.`);
     await ff.deleteFile(`a${i}.mp3`);
     list += `file 's${i}.mp4'\n`;
@@ -469,6 +533,20 @@ function drawFormats() {
 const thumbCache = new WeakMap();
 function makeThumb(file) {
   if (thumbCache.has(file)) return thumbCache.get(file);
+  if (kindOf(file) === 'photo') {
+    const p = (async () => {
+      try {
+        const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        const w = 160, h = Math.max(1, Math.round((w * bmp.height) / bmp.width));
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(bmp, 0, 0, w, h);
+        bmp.close?.();
+        return c.toDataURL('image/jpeg', 0.7);
+      } catch { return null; }
+    })();
+    thumbCache.set(file, p);
+    return p;
+  }
   const p = new Promise((resolve) => {
     const url = URL.createObjectURL(file);
     const v = document.createElement('video');
@@ -541,7 +619,7 @@ function drawFiles() {
     rm.append(icon('x'));
     rm.addEventListener('click', () => { state.picked.splice(i, 1); drawFiles(); });
     const th = el('span', { class: 'thumb', 'aria-hidden': 'true' });
-    th.append(icon('video'));
+    th.append(icon(kindOf(f) === 'photo' ? 'image' : 'video'));
     makeThumb(f).then((u) => { if (u && th.isConnected) { const im = el('img', { alt: '' }); im.src = u; th.replaceChildren(im); } });
     const grip = el('button', { type: 'button', class: 'grip', title: 'Drag to reorder', 'aria-label': `Reorder ${f.name}. Drag, or press the up and down arrow keys.`, text: '\u22EE\u22EE' });
     const up = el('button', { type: 'button', class: 'mv mv-up', 'aria-label': `Move ${f.name} up`, text: '\u25B2' });
@@ -553,7 +631,7 @@ function drawFiles() {
       if (e.key === 'ArrowUp') { e.preventDefault(); moveFile(i, i - 1, '.grip'); }
       else if (e.key === 'ArrowDown') { e.preventDefault(); moveFile(i, i + 1, '.grip'); }
     });
-    const li = el('li', {}, el('span', { class: 'pos', text: String(i + 1) }), grip, th, el('b', { class: 'fname', text: f.name }), el('small', { class: 'muted', text: (f.size / 1e6).toFixed(1) + ' MB' }), up, down, rm);
+    const li = el('li', {}, el('span', { class: 'pos', text: String(i + 1) }), grip, th, el('b', { class: 'fname', text: f.name }), el('small', { class: 'muted', text: `${kindOf(f) === 'photo' ? 'Photo' : 'Video'} · ${(f.size / 1e6).toFixed(1)} MB` }), up, down, rm);
     li._file = f;
     grip.addEventListener('pointerdown', (e) => startDrag(e, li));
     return li;
@@ -563,31 +641,43 @@ function drawFiles() {
 }
 function addFiles(list) {
   for (const f of list) {
-    if (!/^video\//.test(f.type) && !/\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name)) continue;
+    const k = kindOf(f);
+    if (k === 'heic') { log(`Skipped ${f.name}: HEIC photos are not supported yet. Export it as a JPG first.`); continue; }
+    if (!k) continue;
+    if (state.picked.length >= LIMITS.clips) { log(`Skipped ${f.name}: ${LIMITS.clips} items is the limit.`); continue; }
     if (!state.picked.some((p) => p.name === f.name && p.size === f.size)) state.picked.push(f);
   }
   drawFiles();
 }
-async function addFromDrive() {
-  const docs = await pickDriveVideos();
-  if (!docs.length) return;
+// Downloads items the user picked from Google (Drive or Photos) and adds them to the list.
+// The progress bar fills across all of the picked items.
+async function importRemote(items, download, source) {
+  if (!items.length) return;
   let total = state.picked.reduce((a, f) => a + f.size, 0);
   let added = 0;
-  for (const d of docs) {
-    if (state.picked.length >= LIMITS.clips) { log(`Skipped ${d.name}: ${LIMITS.clips} clips is the limit.`); continue; }
-    if (total + d.size > LIMITS.totalBytes) { log(`Skipped ${d.name}: footage would go over about 800 MB.`); continue; }
-    log(`Downloading ${d.name} from Google Drive...`);
-    let lastPct = -1;
-    const f = await downloadDriveFile(d, (got, all) => {
-      const pct = all ? Math.floor((got / all) * 100) : -1;
-      if (pct >= 0 && pct !== lastPct && pct % 20 === 0) { lastPct = pct; $('progSub').textContent = `Downloading ${d.name}: ${pct}%`; }
+  const n = items.length;
+  setProgress(0, `Adding from ${source}`, `${n} item${n === 1 ? '' : 's'} to download`, 'busy');
+  for (let k = 0; k < n; k++) {
+    const d = items[k];
+    if (state.picked.length >= LIMITS.clips) { log(`Skipped ${d.name}: ${LIMITS.clips} items is the limit.`); continue; }
+    if (d.size && total + d.size > LIMITS.totalBytes) { log(`Skipped ${d.name}: footage would go over about 800 MB.`); continue; }
+    log(`Downloading ${d.name} from ${source}...`);
+    let last = -1;
+    const f = await download(d, (got, all) => {
+      const within = all ? got / all : 0;
+      const pct = Math.floor(((k + within) / n) * 100);
+      if (pct !== last) { last = pct; setProgress(pct, `Adding from ${source}`, `${d.name} · item ${k + 1} of ${n}${all ? ` · ${Math.floor(within * 100)}%` : ''}`, 'busy'); }
     });
+    setProgress(((k + 1) / n) * 100, `Adding from ${source}`, `${d.name} · item ${k + 1} of ${n}`, 'busy');
     const before = state.picked.length;
     addFiles([f]);
     if (state.picked.length > before) { total += f.size; added++; }
   }
-  log(added ? `Added ${added} clip${added === 1 ? '' : 's'} from Google Drive.` : 'No new clips were added.');
+  log(added ? `Added ${added} item${added === 1 ? '' : 's'} from ${source}.` : 'No new items were added.');
+  setProgress(100, added ? `Added ${added} item${added === 1 ? '' : 's'}` : 'Nothing new to add', added ? 'Choose a style below, then press Analyze.' : 'Those items were already in your list or over the limits.', added ? 'ok' : 'idle');
 }
+async function addFromDrive() { await importRemote(await pickDriveMedia(), downloadDriveFile, 'Google Drive'); }
+async function addFromPhotos() { await importRemote(await pickPhotosItems(), downloadPhotosItem, 'Google Photos'); }
 function initUi() {
   document.querySelectorAll('[data-icon]').forEach((n) => {
     const svg = icon(n.dataset.icon);
@@ -604,6 +694,8 @@ function initUi() {
   input.addEventListener('change', () => { addFiles(input.files); input.value = ''; });
   $('srcDevice').addEventListener('click', () => input.click());
   $('srcDrive').addEventListener('click', run(addFromDrive));
+  $('srcPhotos').addEventListener('click', run(addFromPhotos));
+  $('addMorePhotos').addEventListener('click', run(addFromPhotos));
   $('addMoreDevice').addEventListener('click', () => input.click());
   $('addMoreDrive').addEventListener('click', run(addFromDrive));
   initHelp();

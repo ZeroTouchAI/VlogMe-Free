@@ -91,13 +91,10 @@
           <div class="set-head"><i data-icon="spinner"></i><h2>Progress</h2></div>
           <div class="prog-status" id="progStatus" data-state="idle">
             <span class="prog-dot" aria-hidden="true"></span>
-            <div><b id="progTitle">Ready to start</b><small class="muted" id="progSub">Add your clips, then press Analyze.</small></div>
+            <div><b id="progTitle">Ready to start</b><small class="muted" id="progSub">Add your videos and photos, then press Analyze.</small></div>
             <span class="prog-pct" id="progPct">0%</span>
           </div>
           <div class="prog-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progTrack"><i id="progBar"></i></div>
-          <ol class="prog-steps" id="progSteps">
-            <li data-s="script">Write script</li><li data-s="render">Render video</li><li data-s="done">Download</li>
-          </ol>
           <details class="prog-log"><summary>Show details</summary><pre id="log" aria-live="polite"></pre></details>
         </section>
         <section class="card" id="geminiCard">
@@ -186,25 +183,27 @@
       </div>
       <div class="steps" id="create">
         <section class="card s1">
-          <div class="step-head"><div class="num">1</div><div><h2>Upload Your Media</h2><div class="muted">Add your video clips. They stay on your device.</div></div></div>
+          <div class="step-head"><div class="num">1</div><div><h2>Upload Your Media</h2><div class="muted">Add your videos and photos. They stay on your device.</div></div></div>
           <div class="upload">
             <div class="drop" id="drop" role="button" tabindex="0">
               <i data-icon="upload"></i>
               <b>Drag &amp; drop your clips here</b>
               <span class="muted">or click to browse</span>
-              <span class="muted">MP4, MOV &middot; up to 12 clips, about 800 MB</span>
-              <input type="file" id="clips" multiple accept="video/*" hidden>
+              <span class="muted">Videos (MP4, MOV) and photos (JPG, PNG, WebP) &middot; up to 20 items, about 800 MB</span>
+              <input type="file" id="clips" multiple accept="video/*,image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden>
             </div>
             <div class="sources">
-              <button type="button" class="source" id="srcDevice"><i data-icon="phone"></i>My Computer / Phone<i data-icon="chevron"></i></button>
-              <button type="button" class="source" id="srcDrive"><i data-icon="upload"></i>My Google Drive<i data-icon="chevron"></i></button>
+              <button type="button" class="source" id="srcDevice"><i data-icon="phone"></i>My Videos &amp; Photos<i data-icon="chevron"></i></button>
+              <button type="button" class="source" id="srcDrive"><i data-icon="upload"></i>Google Drive<i data-icon="chevron"></i></button>
+              <button type="button" class="source" id="srcPhotos"><i data-icon="image"></i>Google Photos<i data-icon="chevron"></i></button>
             </div>
           </div>
-          <p class="muted order-hint" id="orderHint" hidden>Your video follows this order. Drag the handle to move a clip, or use the arrows.</p>
+          <p class="muted order-hint" id="orderHint" hidden>Your video follows this order. Drag the handle to move an item, or use the arrows.</p>
           <ul class="files" id="files"></ul>
           <div class="add-more" id="addMore" hidden>
-            <button type="button" class="btn small" id="addMoreDevice">+ Add more clips</button>
-            <button type="button" class="btn small" id="addMoreDrive">+ From Google Drive</button>
+            <button type="button" class="btn small" id="addMoreDevice">+ My videos &amp; photos</button>
+            <button type="button" class="btn small" id="addMoreDrive">+ Google Drive</button>
+            <button type="button" class="btn small" id="addMorePhotos">+ Google Photos</button>
           </div>
         </section>
         <section class="card s2">
@@ -277,14 +276,27 @@
 </div>
 <div class="modal" id="driveModal" role="dialog" aria-modal="true" aria-labelledby="driveTitle" hidden>
   <div class="modal-box help-box">
-    <div class="modal-head"><h2 id="driveTitle">Choose clips from Google Drive</h2><button type="button" class="btn small" id="driveClose">Close</button></div>
-    <form class="drive-search" id="driveSearch"><input id="driveQuery" type="search" placeholder="Search your videos by name" aria-label="Search videos"><button type="submit" class="btn small">Search</button></form>
+    <div class="modal-head"><h2 id="driveTitle">Choose from Google Drive</h2><button type="button" class="btn small" id="driveClose">Close</button></div>
+    <div class="tabs" role="tablist" aria-label="Type of file"><button type="button" role="tab" class="tab on" id="driveTabVideo" aria-selected="true">Videos</button><button type="button" role="tab" class="tab" id="driveTabPhoto" aria-selected="false">Photos</button></div>
+    <form class="drive-search" id="driveSearch"><input id="driveQuery" type="search" placeholder="Search your videos by name" aria-label="Search by name"><button type="submit" class="btn small">Search</button></form>
     <div class="drive-list" id="driveList" role="group" aria-label="Videos in your Google Drive"></div>
     <p class="muted" id="driveMsg" role="status"></p>
     <div class="row-actions">
-      <button type="button" class="btn primary" id="driveAdd" disabled>Add selected clips</button>
+      <button type="button" class="btn primary" id="driveAdd" disabled>Add selected items</button>
       <button type="button" class="btn" id="driveMore" hidden>Show more</button>
     </div>
+  </div>
+</div>
+<div class="modal" id="photosModal" role="dialog" aria-modal="true" aria-labelledby="photosTitle" hidden>
+  <div class="modal-box help-box">
+    <div class="modal-head"><h2 id="photosTitle">Choose from Google Photos</h2><button type="button" class="btn small" id="photosClose">Close</button></div>
+    <ol class="photos-steps">
+      <li>Press the button to open Google Photos in a new tab.</li>
+      <li>Pick your photos or videos there, then press <b>Done</b>.</li>
+      <li>Come back to this tab. They are added automatically.</li>
+    </ol>
+    <div class="row-actions"><a class="btn primary" id="photosOpen" target="_blank" rel="noopener noreferrer">Open Google Photos</a></div>
+    <p class="muted" id="photosMsg" role="status"></p>
   </div>
 </div>
 <div class="modal" id="reconnectModal" role="dialog" aria-modal="true" aria-labelledby="reconnectTitle" hidden>

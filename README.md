@@ -42,6 +42,12 @@ Google Sign-In only, with no database. The site uses Google's browser sign-in (`
 
 The "My Google Drive" button in the upload step uses the user's Google sign-in only, with no API key. It asks for the read-only `drive.readonly` scope the first time it is clicked, lists the user's videos in an in-app picker, and downloads just the clips they tick into the browser. Because `drive.readonly` is a Google "restricted" scope, public use needs Google's OAuth verification for that scope (until then Google shows an "unverified app" screen and caps test users at 100). Add the scope under Data Access on the OAuth consent screen.
 
+### Photos
+
+Photos (JPG, PNG, WebP) can be added alongside videos from the device, from Google Drive (the Drive picker has Videos and Photos tabs) and from Google Photos. Gemini describes each photo, and in the video each photo becomes a scene with a slow zoom under its narration. HEIC photos are not supported (export as JPG).
+
+Google Photos uses Google's Photos Picker API with the user's sign-in only, no API key. In Google Cloud, enable the **Photos Picker API** for the project and add the `photospicker.mediaitems.readonly` scope under Data Access on the OAuth consent screen. Google does not always allow browsers to read picked photos directly; if so the app tells the user to save the photos to their device and add them from there.
+
 ### Keys
 
 Gemini and ElevenLabs each have their own card, their own "Remember on this device" box and a "Save & verify" button. Gemini is checked against Google (and the chosen model is checked too; if Google has retired it, the newest Flash model is picked automatically). ElevenLabs is checked by loading the account's voices, so a restricted key needs **Text to Speech: Access** and **Voices: Read**. Once a key checks out, its box collapses to a "connected" row.
