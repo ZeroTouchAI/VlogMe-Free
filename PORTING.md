@@ -2,6 +2,8 @@
 
 Changes ported from the private VlogMe repo. Newest first.
 
+- 2026-12-23 (1.0.0): The full dashboard and engine of VlogMe 1.18.3, everything it can do. `web/index.html` and `web/app.js` were ported nearly line for line, `src/create_vlog.py` became `engine.js`, `writer.js`, `timeline.js` and `render.js`. On purpose different: Google sign-in instead of a password, the Keys pop-up, notifications instead of emails, no bundled music, a YouTube refusal doesn't fail the video, a paid voiceover is saved at once so a retry never charges, chapters and the chosen clip order survive (the private version loses both).
+
 - 2026-11-10: Initial browser-based rewrite (new codebase, not a copy).
 - 2026-11-11: Ported the VlogMe dashboard design (CSS, icons, hero banner, 18 style tiles and guidance). Browser engine unchanged.
 - 2026-11-12: Google Sign-In (no database), login page ported from VlogMe's design, settings synced to the user's own Drive.

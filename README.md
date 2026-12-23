@@ -1,55 +1,53 @@
 # VlogMe Free
 
-A free, browser-based AI vlog maker. Upload clips, get a script written by Gemini, narrate it with ElevenLabs, and render an MP4 with captions (.srt) - all in your browser tab.
+A free AI vlog maker that runs in your browser. Add clips and photos, get a script, approve it, and get a finished video with voiceover, captions, music, Shorts and an Instagram version. It has the same dashboard and features as the private VlogMe.
 
-**There are no server secrets.** Users bring their own Gemini and ElevenLabs keys. Keys stay in the browser (session only unless the user ticks "remember"). The site is static files, so the host holds no accounts, no database and no keys.
+**No accounts, no database, no server secrets.** People sign in with Google, everything is kept in their own Google Drive (`VlogMe Free/`), and they use their own Gemini and ElevenLabs keys, added in the **Keys** pop-up.
 
 ## How it works
 
-1. Each clip is converted to a tiny low-res silent preview with ffmpeg.wasm (in the browser).
-2. Previews go straight from the browser to Gemini, which picks the best moments and writes a script.
-3. The user edits the script, then ElevenLabs voices each segment (browser -> ElevenLabs).
-4. ffmpeg.wasm cuts each moment to match its narration, joins everything, and optionally mixes in the user's own music.
+| File | What it does |
+|---|---|
+| `public/index.html`, `styles.css`, `app.js` | The dashboard: the private VlogMe's own page |
+| `public/google.js` | Google sign-in: Drive, Photos and YouTube in one window |
+| `public/keys.js` | The person's Gemini and ElevenLabs keys, and the calls that use them |
+| `public/drive.js` | Drive, YouTube uploads, Google Photos |
+| `public/engine.js` | Makes a video, start to finish, in the browser tab |
+| `public/writer.js` | What the AI is asked |
+| `public/timeline.js`, `render.js` | Timing, and building the video (mediabunny/WebCodecs, ffmpeg.wasm for odd clips) |
+| `public/demo.js` | Sample data: open the site with `?demo` |
+| `api/photo.mjs` | Passes picked Google Photos items to the browser, which may not download them itself. Stores nothing |
+
+Videos are made in the browser, so the tab must stay open until they finish. If it closes, Try again carries on from what was already saved; a voiceover is never paid for twice.
+
+## Google Cloud setup
+
+In the project that owns the Client ID in `public/auth-config.js`:
+
+1. Enable the **Google Drive API**, **Google Photos Picker API** and **YouTube Data API v3**.
+2. Under Google Auth Platform > Data Access, add the scopes `drive.file`, `drive.readonly`, `photospicker.mediaitems.readonly` and `youtube.upload`.
+3. Submit the app for verification. `drive.readonly` is a restricted scope; until Google approves it, people see an "unverified app" warning and the number of users is capped.
+
+The Client ID is public by design. There is no client secret.
 
 ## Deploy on Vercel
 
-1. Import this repo in Vercel. No framework preset needed, and **no environment variables**.
-2. `vercel.json` already sets the build command, output folder (`public`) and a strict Content-Security-Policy.
-3. Deploy.
+Import the repo. No framework preset and no environment variables: `vercel.json` sets the build, the output folder and a strict Content-Security-Policy. Add any new outside host there.
 
-The build copies ffmpeg.wasm from `node_modules` into `public/vendor` so it is served from your own domain.
+## Run and check
 
-## Referrals and links
+```
+npm install
+npm run dev    # http://localhost:8794 with the same security headers as Vercel
+npm test
+```
 
-Everything money- or owner-related is in [`public/referrals.js`](public/referrals.js): the ElevenLabs affiliate link, extra referral slots, the footer owner link, and a "More projects" list. Set `enabled: true` on a new entry and it appears. An affiliate disclosure is shown on the page.
+## Links
 
-## Limits (by design)
+All affiliate and owner links are in `public/referrals.js`. The footer list comes live from [More-from-the-makers](https://github.com/ZeroTouchAI/More-from-the-makers).
 
-- Video only (no photos yet). About 12 clips / 800 MB total, because browsers cap memory.
-- Rendering happens on the user's device, so long or 4K projects are slow. 720p output.
-- Phone clips that use HEVC may need converting to H.264 first.
-- Music: no tracks are bundled. Users upload their own (Pixabay link provided).
+## Good to know
 
-## Status
-
-v0.1. Written without a browser test run: expect to debug the first deploy (ffmpeg.wasm loading, API CORS). See the console if a step fails.
-
-## Sign-in
-
-Google Sign-In only, with no database. The site uses Google's browser sign-in (`public/auth.js`) and saves each user's settings (style, format, tone, length, voice, model) to a hidden app-only folder in **their own** Google Drive (`drive.appdata` scope). API keys are never synced and are cleared from the browser on sign-out.
-
-### Upload from Google Drive
-
-The "My Google Drive" button in the upload step uses the user's Google sign-in only, with no API key. It asks for the read-only `drive.readonly` scope the first time it is clicked, lists the user's videos in an in-app picker, and downloads just the clips they tick into the browser. Because `drive.readonly` is a Google "restricted" scope, public use needs Google's OAuth verification for that scope (until then Google shows an "unverified app" screen and caps test users at 100). Add the scope under Data Access on the OAuth consent screen.
-
-### Photos
-
-Photos (JPG, PNG, WebP) can be added alongside videos from the device, from Google Drive (the Drive picker has Videos and Photos tabs) and from Google Photos. Gemini describes each photo, and in the video each photo becomes a scene with a slow zoom under its narration. HEIC photos are not supported (export as JPG).
-
-Google Photos uses Google's Photos Picker API with the user's sign-in only, no API key. In Google Cloud, enable the **Photos Picker API** for the project and add the `photospicker.mediaitems.readonly` scope under Data Access on the OAuth consent screen. Google does not always allow browsers to read picked photos directly; if so the app tells the user to save the photos to their device and add them from there.
-
-### Keys
-
-Gemini and ElevenLabs each have their own card, their own "Remember on this device" box and a "Save & verify" button. Gemini is checked against Google (and the chosen model is checked too; if Google has retired it, the newest Flash model is picked automatically). ElevenLabs is checked by loading the account's voices, so a restricted key needs **Text to Speech: Access** and **Voices: Read**. Once a key checks out, its box collapses to a "connected" row.
-
-The Google OAuth **Client ID** in `public/auth-config.js` is public by design. There is no client secret in this app. The login is a UI gate: processing runs in the user's browser with their own keys, so there is nothing of ours behind it.
+- Needs a recent desktop Chrome or Edge for best results.
+- No music comes with it (tracks can't be redistributed): people add their own in My Music.
+- YouTube limits how many uploads one app may do a day. If it refuses, the video is still in Google Drive.

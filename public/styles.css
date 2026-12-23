@@ -1,4 +1,4 @@
-
+/* The private VlogMe dashboard's own styles, unchanged: port every change made there. */
   :root {
   --worn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='60'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.75' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.75'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); /* rubbed-out specks for the stamps */
     --bg: #0a0f1f; --side: #0c1224; --surface: #121930; --raised: #19213c; --field: #0d1428;
@@ -390,7 +390,6 @@
   .powered { text-align: center; color: var(--muted); font-size: .82rem; margin-top: 2rem; }
   .powered a { color: var(--ink); }
   #login .powered { position: absolute; left: 0; right: 0; bottom: .9rem; margin: 0; color: #d5daf0; text-shadow: 0 1px 6px rgb(5 8 20 / .8); }
-  #login .powered a, #login .powered button { color: #fff; }
   @media (max-width: 860px) { #login .powered { position: static; grid-column: 1 / -1; } }
 
   /* pop-up window (My Videos, My Shorts, My Voices, Help, a video's details...) */
@@ -433,10 +432,10 @@
   @media (max-width: 560px) { .voice-row { grid-template-columns: 1fr 7.5rem auto; } .voice-row input:last-of-type { grid-column: 1 / 3; grid-row: 2; } }
 
   /* our own question box (see ask() in app.js) */
-  #askDialog { border-radius: 16px; width: min(27rem, calc(100vw - 2rem)); padding: 1.4rem; border-color: #36406b; box-shadow: 0 0 0 1px rgb(99 125 255 / .15), 0 30px 80px rgb(0 0 0 / .6); }
-  #askDialog h2 { font-size: 1.2rem; margin-bottom: .5rem; overflow-wrap: anywhere; }
-  #askDialog .ask-text { color: var(--muted); margin-bottom: 1.1rem; }
-  #askDialog input { margin: .3rem 0 1.1rem; }
+  #askDialog, #againDialog { border-radius: 16px; width: min(27rem, calc(100vw - 2rem)); padding: 1.4rem; border-color: #36406b; box-shadow: 0 0 0 1px rgb(99 125 255 / .15), 0 30px 80px rgb(0 0 0 / .6); }
+  :is(#askDialog, #againDialog) h2 { font-size: 1.2rem; margin-bottom: .5rem; overflow-wrap: anywhere; }
+  :is(#askDialog, #againDialog) .ask-text { color: var(--muted); margin-bottom: 1.1rem; }
+  :is(#askDialog, #againDialog) input { margin: .3rem 0 1.1rem; }
 
   /* Drive chooser */
   #driveDialog { border-radius: 14px; width: min(36rem, calc(100vw - 2rem)); padding: 1.2rem; }
@@ -554,48 +553,40 @@
   }
   @media (max-width: 620px) { .side nav button span, .side-foot button span, .logo span, .user b { display: none; } }
 
-
-/* ---- VlogMe Free additions ---- */
-.hidden { display: none !important; }
-.cols > #step-script, .cols > #step-result, .cols > #tools { clear: both; }
-.field input, .field select, .field textarea { width: 100%; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; }
-.field { display: grid; gap: .35rem; margin: .7rem 0; font-weight: 600; }
-.field .muted, .field .hint { font-weight: 400; }
-.check { display: flex; gap: .5rem; align-items: center; margin: .5rem 0; font-weight: 500; font-size: .84rem; }
-details summary { cursor: pointer; }
-#log { white-space: pre-wrap; max-height: 220px; overflow: auto; font-size: .8rem; margin: 0; color: var(--muted); }
-.referral { border: 1px dashed var(--orange); border-radius: 10px; padding: .7rem .85rem; margin: .7rem 0; font-size: .86rem; }
-.seg { border: 1px solid var(--line); border-radius: 10px; background: var(--raised); padding: .6rem; margin: .6rem 0; }
-.seg .meta { display: flex; justify-content: space-between; align-items: center; gap: .6rem; font-size: .78rem; color: var(--muted); margin-bottom: .4rem; }
-.seg textarea { width: 100%; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; }
-.files { list-style: none; padding: 0; margin: .8rem 0 0; }
-.files li { display: flex; align-items: center; gap: .7rem; padding: .45rem .2rem; border-bottom: 1px solid var(--line); }
-.files .fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.files .pos { width: 1.7rem; height: 1.7rem; border-radius: 50%; display: grid; place-items: center; background: var(--raised); font-size: .78rem; font-weight: 700; }
-.files .x { background: none; border: 0; color: var(--muted); cursor: pointer; }
-.row-actions { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .8rem; }
-a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: .5rem; }
-#player { width: 100%; max-height: 70vh; background: #000; border-radius: 12px; }
-.site-foot { margin: 2rem 0 0; color: var(--muted); font-size: .84rem; display: grid; gap: .4rem; text-align: center; }
-.site-foot a { color: var(--orange); }
-
-/* ---- sign-in additions ---- */
-[hidden] { display: none !important; }
+/* ---- Only in VlogMe Free: Google sign-in, the Keys pop-up, the privacy page ---- */
+/* On a phone there is one more menu button (Keys): it sits beside the logo with Help and Sign Out, the pages go under. */
+@media (max-width: 1000px) { .side-foot { display: flex; } }
+@media (max-width: 620px) {
+  .side { justify-content: space-between; }
+  .side nav { order: 1; margin: 0; width: 100%; justify-content: space-between; }
+  .topbar { gap: .6rem; }
+  .tagline { font-size: 1.6rem; }
+  .version { white-space: nowrap; }
+}
 .gbtn { background: #fff; color: #1f1f1f; border: 1px solid #dadce0; display: flex; align-items: center; justify-content: center; gap: .7rem; width: 100%; font-weight: 600; margin: 1rem 0 .4rem; }
 .gbtn:hover { background: #f6f7f9; }
 .signin .fine { font-size: .78rem; margin-top: .8rem; }
-#loginMsg { color: #ff7b7b; min-height: 1.2em; margin: .2rem 0; }
-.user { display: flex; align-items: center; gap: .6rem; padding: .6rem .4rem; margin-bottom: .3rem; }
-.user img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
-.user b { display: block; font-size: .86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
-.user small { display: block; font-size: .74rem; }
-.linkbtn { background: none; border: 0; color: var(--orange); cursor: pointer; padding: 0; font: inherit; font-size: .76rem; text-decoration: underline; }
-
 .signin .fine a { color: var(--orange); }
+#loginMsg { color: #ff7b7b; min-height: 1.2em; margin: .2rem 0; }
+#login .powered a, #login .powered button { color: #fff; }
+.gap-top { margin-top: 1.4rem; }
+#accounts .link { font-size: .76rem; padding: 0; }
+.keybox { border: 1px solid var(--line); border-radius: 12px; padding: 1rem; margin-top: 1rem; background: var(--raised); }
+.keybox h3 { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.keybox h3 .state { margin-left: auto; font-size: .78rem; font-weight: 600; color: var(--muted); }
+.keybox h3 .state.ok { color: var(--green); }
+.keybox ol { margin: .4rem 0 .8rem; padding-left: 1.3rem; color: var(--muted); }
+.keybox li { margin: .3rem 0; }
+.keybox li b { color: var(--ink); }
+.keybox .msg { min-height: 1.3em; margin-top: .5rem; font-size: .84rem; color: var(--muted); }
+.keybox .msg.bad { color: #ff7b7b; }
+.check { display: flex; gap: .5rem; align-items: center; margin: 1rem 0; font-weight: 500; font-size: .86rem; }
+.check input { width: auto; margin: 0; }
+.fineprint { text-align: center; color: var(--muted); font-size: .78rem; margin-top: .5rem; }
+.fineprint a { color: var(--ink); }
 .legal { max-width: 760px; margin: 0 auto; padding: 2.5rem 1.2rem 4rem; line-height: 1.65; }
 .legal h1 { margin-bottom: .2rem; }
 .legal h2 { margin: 2rem 0 .5rem; font-size: 1.15rem; }
 .legal a { color: var(--orange); }
+.legal p { margin: .8rem 0; }
 .legal ul { padding-left: 1.2rem; }
-.legal .muted { margin-top: 0; }
-
