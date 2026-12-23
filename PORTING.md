@@ -2,7 +2,9 @@
 
 Changes ported from the private VlogMe repo. Newest first.
 
-- 2026-12-23 (1.1.2): The key boxes are plain text boxes, so dictation and clipboard tools can fill them (private 1.19.2). Only here: sample mode says to sign in first instead of showing key boxes that can't save.
+- 2026-12-23 (1.1.3): Only here: keys can be added in sample mode too (checked for real, kept for the sign-in that follows).
+
+- 2026-12-23 (1.1.2): The key boxes are plain text boxes, so dictation and clipboard tools can fill them (private 1.19.2).
 
 - 2026-12-23 (1.1.1): The Keys pop-up has a button straight to each service's API key page (private 1.19.1).
 

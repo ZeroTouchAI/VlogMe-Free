@@ -85,8 +85,11 @@ export function enableDemo() {
   const json = (data, headers = {}) =>
     new Response(JSON.stringify(data), { headers: { "content-type": "application/json", ...headers } });
 
+  const real = window.fetch.bind(window);
   window.fetch = async (url, init = {}) => {
     url = String(url);
+    // Checking a key is real, here too (free).
+    if (/^https:\/\/(generativelanguage\.googleapis\.com|api\.elevenlabs\.io)\//.test(url)) return real(url, init);
     const method = init.method || "GET";
 
     if (url === "/api/runs") return json(runs);

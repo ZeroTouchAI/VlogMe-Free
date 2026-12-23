@@ -65,7 +65,7 @@ const DEFAULTS = {
 
 // Icon shapes (Lucide, ISC licence). Fixed strings, never user data.
 // Shown at the top of the dashboard. Bump it with every change, with the one in makers.js and package.json.
-const VERSION = "1.1.2";
+const VERSION = "1.1.3";
 // The owner's ElevenLabs affiliate link (PartnerStack). Every link from the dashboard to ElevenLabs
 // goes through it, so sign-ups and upgrades made from VlogMe count as the owner's referrals.
 const ELEVENLABS_LINK = REFERRALS.find((x) => x.id === "elevenlabs").url;
@@ -940,7 +940,7 @@ function drawVideos() {
   if (listOpen === "shorts") showAllShorts();
   if (listOpen === "feeds") showAllFeeds();
   $("notices").replaceChildren(...[
-    window.demo && banner("These are sample videos, so you can see how it looks. Nothing here is saved. Sign in with Google to make your own."),
+    window.demo && banner("These are sample videos, so you can see how it looks. Nothing here is saved, except your keys if you add them. Sign in with Google to make your own."),
     runsError && banner("Can't see what's being made right now. " + runsError),
     leftovers.length && h("div", { className: "banner" }, icon("alert"),
       h("span", { style: "flex:1" }, `${leftovers.length} video${leftovers.length === 1 ? " was" : "s were"} deleted in Google Drive, so ${leftovers.length === 1 ? "it is" : "they are"} no longer listed. The original clips are still in your Drive.`),
@@ -1912,10 +1912,6 @@ function showAccount() {
 // The person's own Gemini and ElevenLabs keys (see keys.js). Opens by itself after signing in while one is missing, and
 // from Quick Access, straight at the key asked for.
 function showKeys(at) {
-  if (window.demo) {
-    return openSheet("Keys", h("p", { className: "muted" }, "You're looking at sample videos, so there is nowhere to keep your keys yet. Sign in with Google first, then this opens again for you to paste them."),
-      h("div", { className: "actions gap-top" }, h("a", { className: "btn primary", href: "/" }, "Go to sign in", icon("arrow"))));
-  }
   const voicePick = h("select", { ariaLabel: "Default voice", onchange: (e) => K.save("vm_voice", e.target.value) });
   const voiceRow = h("label", { className: "field", hidden: true }, "Default voice", h("span", { className: "hint" }, "Reads your videos unless you pick another under Voice."), voicePick);
   const showList = (voices) => {
@@ -1965,7 +1961,7 @@ function showKeys(at) {
   const go = (href, text) => h("a", { className: "btn small", href, target: "_blank", rel: "noopener" }, text, icon("arrow"));
   const done = h("button", { className: "btn success big gap-top", hidden: !K.ready(), onclick: () => $("sheet").close() }, icon("check"), "All set: start making videos");
   openSheet(K.ready() ? "Keys" : "Connect your keys to start",
-    h("p", { className: "muted" }, K.ready() ? "Change a key any time: paste the new one and it replaces the old one."
+    h("p", { className: "muted" }, window.demo ? "These are sample videos, but the keys you save here are real: they are ready to use once you sign in with Google." : K.ready() ? "Change a key any time: paste the new one and it replaces the old one."
       : "VlogMe needs two keys of your own: one for the AI that watches your clips and writes the script, one for the voice. It takes about 5 minutes, once."),
     box("1. Google Gemini (free)", "vm_gemini", K.geminiKey, h("ol", {},
       li("Open ", out(LINKS.geminiKey, "aistudio.google.com/apikey"), " and sign in with your Google account."),
@@ -1994,7 +1990,7 @@ function showKeys(at) {
 const links = () => [
   ["folder", "Google Drive", G.connected("drive")], ["image", "Google Photos", G.connected("photos")], ["yt", "YouTube", G.connected("youtube")],
   ["sparkle", "Google Gemini", K.geminiKey(), "vm_gemini"], ["eleven", "ElevenLabs", K.elevenKey(), "vm_eleven"],
-].map(([shape, name, ok, key]) => ({ shape, name, key, ok: Boolean(window.demo || ok) }));
+].map(([shape, name, ok, key]) => ({ shape, name, key, ok: Boolean(ok || (window.demo && !key)) }));
 let linksLook = "";
 function drawAccounts() {
   const all = links();
