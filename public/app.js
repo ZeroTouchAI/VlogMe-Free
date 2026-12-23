@@ -65,7 +65,7 @@ const DEFAULTS = {
 
 // Icon shapes (Lucide, ISC licence). Fixed strings, never user data.
 // Shown at the top of the dashboard. Bump it with every change, with the one in makers.js and package.json.
-const VERSION = "1.1.6";
+const VERSION = "1.1.7";
 // The owner's ElevenLabs affiliate link (PartnerStack). Every link from the dashboard to ElevenLabs
 // goes through it, so sign-ups and upgrades made from VlogMe count as the owner's referrals.
 const ELEVENLABS_LINK = REFERRALS.find((x) => x.id === "elevenlabs").url;
@@ -93,6 +93,7 @@ const ICONS = {
   arrow: '<path d="M5 12h14M12 5l7 7-7 7"/>',
   back: '<path d="M12 19l-7-7 7-7M19 12H5"/>',
   chevron: '<path d="m9 18 6-6-6-6"/>',
+  grip: '<circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
   tick: '<path d="m6 12.5 4 4 8-9"/>',
   up: '<path d="m18 15-6-6-6 6"/>',
@@ -536,9 +537,9 @@ function drawPresets() {
 const HELP = [
   ["Getting started", [
     ["How it works", "Add your own clips and photos, pick a style and a format, and press Create My Video. VlogMe watches your footage, writes a script, records a voiceover, edits everything together with music and effects, and saves the finished video to your Google Drive (and YouTube, if you want). Your videos are made right here in your browser, so keep this tab open and your computer awake until it says Completed. If the tab closes, nothing is lost: press Try again and it carries on with what was already done."],
-    ["Changing the order", "In step 1's list, your video uses the items in the order shown. Move one with the up and down arrows, or click its number, type the place it should go (say 2), and press Enter: it jumps straight there. Each item shows where it came from (your device, Google Drive or Google Photos), each in its own colour. Google Photos doesn't keep the order you picked things in, so check the list after adding from there."],
+    ["Changing the order", "In step 1's list, your video uses the items in the order shown. Hold the three dots at the left of an item and drag it where you want it, or move it one place at a time with the up and down arrows. Each item shows where it came from (your device, Google Drive or Google Photos), each in its own colour. Google Photos doesn't keep the order you picked things in, so check the list after adding from there."],
     ["Use whole clip / Always use", "The star button on each item in step 1's list. On a video, Use whole clip plays that clip start to finish, even when the rest of the video uses Best moments: its best moments are still narrated, and the rest of it plays with its own sound. On a photo, Always use makes sure the photo is in the video. Press it again to turn it off. Marked clips make the video longer than the Video Length you picked."],
-    ["1. Upload Your Media", "Name the video, then add clips and photos: drag them in, pick them from Google Drive or Google Photos, or choose them from your computer or phone. They play in the order shown in the list, always: use the arrows to change it."],
+    ["1. Upload Your Media", "Name the video, then add clips and photos: drag them in, pick them from Google Drive or Google Photos, or choose them from your computer or phone. They play in the order shown in the list, always: drag an item by its three dots, or use the arrows, to change it."],
     ["2. Choose Your Style", "What the video is about: travel, cooking, fitness, pets, home tours, food reviews, unboxing and so on (18 in all). It sets the voice and the kind of things the script talks about."],
     ["3. Choose Your Format", "Tick the versions you want, as many as you like: 16:9 YouTube (widescreen, ticked to start with), 4:5 Instagram feed (the tallest shape Instagram's feed shows), and 9:16 Shorts (3 short cuts of the best parts, for YouTube Shorts, Reels and TikTok). They all come from the same script and voiceover, so the extra ones cost no voice credits, but each full-length one adds to the build time. YouTube or Instagram must be ticked: Shorts are cut from the full video. With Upload to YouTube on, the 16:9 video and the Shorts go to YouTube; the Instagram version is saved to your Google Drive for you to post yourself. Instagram takes a video up to 15 minutes from a phone or scheduling tool, so a longer Instagram version is made in even parts (Part 1 of 2, and so on), each one a card in My Feeds. You can add or remove versions later in Re-edit, for free. The Instagram version always fills its frame (no blurred borders): wide clips have their sides trimmed, keeping the middle."],
     ["4. Customize Your Video", "A button for every Video Setting, so you can check them before you start. Press one to jump to that setting. Add notes for the script: where you were, who's in it, what happened. That's what makes it sound like you."],
@@ -693,44 +694,74 @@ function fileThumb(f) {
   return box;
 }
 
+let dragging = false; // a row is being held: the list is redrawn when it's let go
 function drawFiles() {
+  if (dragging) return;
   const move = (f, by) => () => {
     const i = chosen.indexOf(f);
     chosen.splice(i + by, 0, ...chosen.splice(i, 1));
     drawFiles();
   };
-  // Click a number to type a new one: the item jumps straight to that place in the order.
-  const jump = (f, i) => (e) => {
-    const box = h("input", { type: "number", className: "pos-edit", min: "1", max: String(chosen.length), value: String(i + 1), ariaLabel: `New place for ${f.name}` });
-    let moved = false; // Enter, then the box losing focus, must only move it once
-    const done = () => {
-      if (moved) return;
-      moved = true;
-      const to = Math.min(chosen.length, Math.max(1, Math.round(Number(box.value)) || i + 1)) - 1;
-      chosen.splice(to, 0, ...chosen.splice(chosen.indexOf(f), 1));
+  // Hold the three dots to drag the whole row. Its neighbours step aside in the page; the order itself changes on letting go.
+  const drag = (f) => (down) => {
+    if (down.button || dragging) return;
+    down.preventDefault(); // no text gets selected on the way
+    const grip = down.currentTarget, row = grip.closest("li"), ul = $("files");
+    const rows = () => [...ul.children].filter((li) => li.matches(".clip-row"));
+    const held = down.clientY - row.getBoundingClientRect().top;
+    let y = down.clientY;
+    dragging = true;
+    row.classList.add("dragging");
+    grip.setPointerCapture(down.pointerId);
+    const follow = () => {
+      if (!dragging) return;
+      place();
+      // Near the edge of the list, scroll it on; near the edge of the window, the page, while there is more list that way.
+      const box = ul.getBoundingClientRect(), near = (top, bottom) => (y < top + 36 ? -7 : y > bottom - 36 ? 7 : 0);
+      ul.scrollTop += near(Math.max(box.top, 0), Math.min(box.bottom, innerHeight));
+      const by = near(0, innerHeight);
+      if (by < 0 ? box.top < 0 : by && box.bottom > innerHeight) scrollBy({ top: by, behavior: "instant" });
+      requestAnimationFrame(follow);
+    };
+    const place = () => {
+      row.style.transform = "";
+      const middle = (li) => { const r = li.getBoundingClientRect(); return r.top + r.height / 2; };
+      const centre = y - held + row.offsetHeight / 2;
+      // The neighbour moves, never the held row: taking that out of the page would end the drag.
+      for (let li; (li = row.previousElementSibling) && centre < middle(li);) row.after(li);
+      for (let li; (li = row.nextElementSibling)?.matches(".clip-row") && centre > middle(li);) row.before(li);
+      row.style.transform = `translateY(${y - held - row.getBoundingClientRect().top}px)`;
+      rows().forEach((li, i) => { li.querySelector(".pos").textContent = String(i + 1); });
+    };
+    const end = (e) => {
+      if (e.pointerId !== down.pointerId) return;
+      if (e.type === "pointerup") { y = e.clientY; place(); }
+      const to = rows().indexOf(row), at = chosen.indexOf(f);
+      grip.onpointermove = grip.onpointerup = grip.onpointercancel = null;
+      dragging = false;
+      if (e.type === "pointerup" && at >= 0) chosen.splice(to, 0, ...chosen.splice(at, 1));
       drawFiles();
     };
-    box.onkeydown = (k) => { if (k.key === "Escape") box.value = String(i + 1); if (k.key === "Enter" || k.key === "Escape") done(); };
-    box.onblur = done;
-    e.currentTarget.replaceWith(box);
-    box.focus();
-    box.select();
+    grip.onpointermove = (e) => { if (e.pointerId === down.pointerId) y = e.clientY; };
+    grip.onpointerup = grip.onpointercancel = end;
+    follow();
   };
   // Where each item came from, each in its own colour.
   const from = (f) => ({ Photos: ["src-photos", "from Google Photos"], Drive: ["src-drive", "from Google Drive"] })[f.from] || ["src-device", "from your device"];
   $("files").replaceChildren(
-    ...chosen.map((f, i) => h("li", {},
-      h("button", { className: "pos", title: "Click to type a new place in the order", ariaLabel: `Place ${i + 1}: change`, onclick: jump(f, i) }, String(i + 1)),
+    ...chosen.map((f, i) => h("li", { className: "clip-row" },
+      chosen.length > 1 && h("span", { className: "grip", title: "Hold and drag to move", onpointerdown: drag(f) }, icon("grip")),
+      h("span", { className: "pos", ariaLabel: `Place ${i + 1}` }, String(i + 1)),
       fileThumb(f),
       h("span", { className: "name" }, f.name, h("small", {}, f.kind === "photo" ? "Photo" : "Video", megabytes(Number(f.size)) && "  •  " + megabytes(Number(f.size))),
         // Under the name: where it came from, and Must use (a video plays start to finish even with Best moments, a photo is always put in).
         h("span", { className: "tags" }, h("span", { className: "chip " + from(f)[0] }, from(f)[1]),
           h("button", { className: "keep", ariaPressed: String(Boolean(f.keep)), title: f.kind === "photo" ? "Always put this photo in the video" : "Play this whole clip, start to finish",
             onclick: () => { f.keep = !f.keep; drawFiles(); } }, icon("star"), f.kind === "photo" ? "Always use" : "Use whole clip"))),
-      h("button", { className: "x", ariaLabel: `Move ${f.name} up`, disabled: i === 0, onclick: move(f, -1) }, icon("up")),
+      h("span", { className: "moves" }, h("button", { className: "x", ariaLabel: `Move ${f.name} up`, disabled: i === 0, onclick: move(f, -1) }, icon("up")),
       h("button", { className: "x", ariaLabel: `Move ${f.name} down`, disabled: i === chosen.length - 1, onclick: move(f, 1) }, icon("down")),
-      h("button", { className: "x", ariaLabel: "Remove " + f.name, onclick: () => { chosen.splice(chosen.indexOf(f), 1); drawFiles(); } }, icon("x")))),
-    chosen.length > 1 ? h("li", { className: "muted" }, "Your video uses the clips in this order. Use the arrows, or click a number and type where it should go.") : "");
+      h("button", { className: "x", ariaLabel: "Remove " + f.name, onclick: () => { chosen.splice(chosen.indexOf(f), 1); drawFiles(); } }, icon("x"))))),
+    chosen.length > 1 ? h("li", { className: "muted" }, "Your video uses the clips in this order. Hold the three dots to drag one, or use the arrows.") : "");
 }
 
 const isPhoto = (type) => /^image\//.test(type || "");
