@@ -42,7 +42,7 @@ export async function checkGemini(key) {
 export async function elevenError(r) {
   const e = await refused(r, 'ElevenLabs');
   if (/ID used as|key id/i.test(e.said)) e.message = "That's the key's ID, not the key. The key starts with sk_ and is only shown when you create it: create a new one.";
-  else if (/missing.*permission|restrict/i.test(e.said)) e.message = `This ElevenLabs key is restricted: ${e.said}. Turn on Text to Speech, and Read for Voices and User.`;
+  else if (/missing.*permission|restrict/i.test(e.said)) e.message = `This ElevenLabs key is restricted: ${e.said}. Set Text to Speech to Access, Voices to Read and User to Access, or turn Restrict Key off.`;
   else if (r.status === 401) e.message = "ElevenLabs didn't accept this key. Copy it again (it starts with sk_).";
   return e;
 }

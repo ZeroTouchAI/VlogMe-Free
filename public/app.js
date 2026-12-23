@@ -65,7 +65,7 @@ const DEFAULTS = {
 
 // Icon shapes (Lucide, ISC licence). Fixed strings, never user data.
 // Shown at the top of the dashboard. Bump it with every change, with the one in makers.js and package.json.
-const VERSION = "1.1.4";
+const VERSION = "1.1.5";
 // The owner's ElevenLabs affiliate link (PartnerStack). Every link from the dashboard to ElevenLabs
 // goes through it, so sign-ups and upgrades made from VlogMe count as the owner's referrals.
 const ELEVENLABS_LINK = REFERRALS.find((x) => x.id === "elevenlabs").url;
@@ -533,7 +533,7 @@ const HELP = [
     ["3. Choose Your Format", "Tick the versions you want, as many as you like: 16:9 YouTube (widescreen, ticked to start with), 4:5 Instagram feed (the tallest shape Instagram's feed shows), and 9:16 Shorts (3 short cuts of the best parts, for YouTube Shorts, Reels and TikTok). They all come from the same script and voiceover, so the extra ones cost no voice credits, but each full-length one adds to the build time. YouTube or Instagram must be ticked: Shorts are cut from the full video. With Upload to YouTube on, the 16:9 video and the Shorts go to YouTube; the Instagram version is saved to your Google Drive for you to post yourself. Instagram takes a video up to 15 minutes from a phone or scheduling tool, so a longer Instagram version is made in even parts (Part 1 of 2, and so on), each one a card in My Feeds. You can add or remove versions later in Re-edit, for free. The Instagram version always fills its frame (no blurred borders): wide clips have their sides trimmed, keeping the middle."],
     ["4. Customize Your Video", "A button for every Video Setting, so you can check them before you start. Press one to jump to that setting. Add notes for the script: where you were, who's in it, what happened. That's what makes it sound like you."],
     ["Keys", "VlogMe uses two keys of your own: Google Gemini (free; it watches your clips and writes the script) and ElevenLabs (the voiceover). Press Keys in the menu to add or change them; the steps for getting each one are there. Quick Access shows whether each one is connected. They stay in this browser and only go to Google and ElevenLabs; signing out removes them, and so does Disconnect."],
-    ["Set up ElevenLabs", "1. Sign up for ElevenLabs with the link below. 2. In ElevenLabs, open Developers, then API Keys, and press Create API Key. 3. Set Text to Speech to Access, Voices to Read, and User to Read (so VlogMe can show your Voice Credits). 4. Copy the key straight away: it starts with sk_ and is only shown once. Don't copy the key's ID (a long string that doesn't start with sk_), it won't work. 5. Press Keys in VlogMe's menu, paste it there and press Save and check. If it says what's wrong (key ID used, missing permission), fix that in ElevenLabs.", ["Sign up for ElevenLabs", ELEVENLABS_LINK]],
+    ["Set up ElevenLabs", "1. Sign up for ElevenLabs with the link below. 2. In ElevenLabs, open Developers, then API Keys, and press Create Key. 3. In the list of permissions, set Text to Speech to Access, then scroll down and set Voices to Read and User to Access (so VlogMe can show your Voice Credits). If you can't find those, turn Restrict Key off instead: the key then works for everything in your ElevenLabs account, so don't share it. 4. Copy the key straight away: it starts with sk_ and is only shown once. Don't copy the key's ID (a long string that doesn't start with sk_), it won't work. 5. Press Keys in VlogMe's menu, paste it there and press Save and check. If it says what's wrong (key ID used, missing permission), fix that in ElevenLabs.", ["Sign up for ElevenLabs", ELEVENLABS_LINK]],
     ["What costs money", "Only the voiceover (ElevenLabs), and only once per script. Writing scripts, rewriting parts, Shorts and re-edits don't record the voice again. With Review Script First on, nothing is spent until you approve the script."],
   ]],
   ["Video Settings", [
@@ -1950,7 +1950,7 @@ function showKeys(at) {
       field.placeholder = key ? "Paste a new key to change it" : "Paste your key here";
       remove.hidden = !key;
     };
-    const draw = () => { show(); drawAccounts(); done.hidden = !K.ready(); if (name === "vm_eleven") drawCredits(); };
+    const draw = () => { show(); drawAccounts(); done.hidden = !(K.geminiKey() && K.elevenKey()); if (name === "vm_eleven") drawCredits(); };
     show();
     field.onkeydown = (e) => { if (e.key === "Enter") save.click(); }; // braces matter: a handler that returns false cancels the key
     return h("div", { className: "keybox" }, h("h3", {}, icon("key"), title, state), steps, h("div", { className: "actions keylink" }, link), h("label", { className: "field" }, "Key", field), h("div", { className: "actions" }, save, remove), msg);
@@ -1959,7 +1959,7 @@ function showKeys(at) {
   const li = (...kids) => h("li", {}, ...kids);
   const out = (href, text) => h("a", { href, target: "_blank", rel: "noopener" }, text);
   const go = (href, text) => h("a", { className: "btn small", href, target: "_blank", rel: "noopener" }, text, icon("arrow"));
-  const done = h("button", { className: "btn success big gap-top", hidden: !K.ready(), onclick: () => $("sheet").close() }, icon("check"), "All set: start making videos");
+  const done = h("button", { className: "btn success big gap-top", hidden: !(K.geminiKey() && K.elevenKey()), onclick: () => $("sheet").close() }, icon("check"), "All set: start making videos");
   openSheet(K.ready() ? "Keys" : "Connect your keys to start",
     h("p", { className: "muted" }, window.demo ? "These are sample videos, but the keys you save here are real: they are ready to use once you sign in with Google." : K.ready() ? "Change a key any time: paste the new one and it replaces the old one."
       : "VlogMe needs two keys of your own: one for the AI that watches your clips and writes the script, one for the voice. It takes about 5 minutes, once."),
@@ -1971,8 +1971,9 @@ function showKeys(at) {
       async (key) => K.save("vm_model", await K.checkGemini(key))),
     box("2. ElevenLabs (the voice)", "vm_eleven", K.elevenKey, h("ol", {},
       li(out(ELEVENLABS_LINK, "Sign up for ElevenLabs"), ", or log in if you have an account."),
-      li("Open ", out(LINKS.elevenKey, "Developers, then API Keys"), " and press ", b("Create API Key"), "."),
-      li("Set ", b("Text to Speech"), " to Access, ", b("Voices"), " to Read and ", b("User"), " to Read. Leave the rest on No Access, and leave ", b("Restrict by IP address"), " off."),
+      li("Open ", out(LINKS.elevenKey, "Developers, then API Keys"), " and press ", b("Create Key"), "."),
+      li("In the list of permissions, set ", b("Text to Speech"), " to Access. Then scroll down that list: set ", b("Voices"), " to Read and ", b("User"), " to Access (it shows your voice credits). Leave the rest as it is."),
+      li(b("Can't find those?"), " Turn ", b("Restrict Key"), " off instead. The key then works for everything in your ElevenLabs account, so don't share it."),
       li("Copy the key straight away (it starts with ", b("sk_"), " and is only shown once), paste it below and press ", b("Save and check"), ".")),
       go(LINKS.elevenKey, "Get your ElevenLabs key"),
       async (key) => showList(await K.checkEleven(key))),
