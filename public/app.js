@@ -1,4 +1,4 @@
-import { OWNER, MORE_PROJECTS, LINKS, REFERRALS, DISCLOSURE, SUPPORT_EMAIL } from './referrals.js';
+import { LINKS, REFERRALS, DISCLOSURE, SUPPORT_EMAIL } from './referrals.js';
 import { icon } from './icons.js';
 import { STYLES } from './styles-data.js';
 import { getUser, signIn, signOut, ensureToken, loadSettings, saveSettings, hasDrive, tokenValid } from './auth.js';
@@ -37,8 +37,6 @@ function initLinks() {
   $('disclosure').textContent = DISCLOSURE;
   $('geminiLink').href = LINKS.geminiKey;
   $('musicLink').href = LINKS.pixabayMusic;
-  $('owner').href = OWNER.url;
-  $('owner').textContent = OWNER.name;
   const eleven = REFERRALS.find((r) => r.id === 'elevenlabs' && r.enabled);
   if (eleven) {
     $('elevenHelp').append('Get a key at ', refLink(eleven), ' (Profile > API keys).');
@@ -49,24 +47,6 @@ function initLinks() {
   if (tools.length) {
     $('tools').classList.remove('hidden');
     tools.forEach((r) => $('tools-list').append(refCard(r, r.tools || '')));
-  }
-  if (MORE_PROJECTS.length) {
-    $('makers').classList.remove('hidden');
-    $('moreCard').classList.remove('hidden');
-    $('loginMakers').classList.remove('hidden');
-    MORE_PROJECTS.forEach((p) => {
-      $('more-grid').append(el('a', { class: 'more-tile', href: p.url, target: '_blank', rel: 'noopener noreferrer' }, el('b', { text: p.name }), el('span', { class: 'muted', text: p.blurb || '' }), el('span', { class: 'go', text: 'Visit \u2192' })));
-    });
-    const ll = $('login-makers-list');
-    MORE_PROJECTS.forEach((p, i) => {
-      if (i) ll.append(' \u00b7 ');
-      ll.append(el('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer', text: p.name }));
-    });
-    const list = $('makers-list');
-    MORE_PROJECTS.forEach((p, i) => {
-      if (i) list.append(' \u00b7 ');
-      list.append(el('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer', text: p.name }));
-    });
   }
 }
 function showQuotaReferral() {
