@@ -65,7 +65,7 @@ const DEFAULTS = {
 
 // Icon shapes (Lucide, ISC licence). Fixed strings, never user data.
 // Shown at the top of the dashboard. Bump it with every change, with the one in makers.js and package.json.
-const VERSION = "1.1.1";
+const VERSION = "1.1.2";
 // The owner's ElevenLabs affiliate link (PartnerStack). Every link from the dashboard to ElevenLabs
 // goes through it, so sign-ups and upgrades made from VlogMe count as the owner's referrals.
 const ELEVENLABS_LINK = REFERRALS.find((x) => x.id === "elevenlabs").url;
@@ -1912,6 +1912,10 @@ function showAccount() {
 // The person's own Gemini and ElevenLabs keys (see keys.js). Opens by itself after signing in while one is missing, and
 // from Quick Access, straight at the key asked for.
 function showKeys(at) {
+  if (window.demo) {
+    return openSheet("Keys", h("p", { className: "muted" }, "You're looking at sample videos, so there is nowhere to keep your keys yet. Sign in with Google first, then this opens again for you to paste them."),
+      h("div", { className: "actions gap-top" }, h("a", { className: "btn primary", href: "/" }, "Go to sign in", icon("arrow"))));
+  }
   const voicePick = h("select", { ariaLabel: "Default voice", onchange: (e) => K.save("vm_voice", e.target.value) });
   const voiceRow = h("label", { className: "field", hidden: true }, "Default voice", h("span", { className: "hint" }, "Reads your videos unless you pick another under Voice."), voicePick);
   const showList = (voices) => {
@@ -1923,7 +1927,8 @@ function showKeys(at) {
   const box = (title, name, has, steps, link, check) => {
     const state = h("span", { className: "state" }), msg = h("p", { className: "msg" });
     msg.setAttribute("role", "status");
-    const field = fields[name] = h("input", { type: "password", autocomplete: "off", spellcheck: false, ariaLabel: title + " key" });
+    // A plain text box: dictation, clipboard and password tools often refuse to fill a password one. Emptied once saved.
+    const field = fields[name] = h("input", { type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: false, ariaLabel: title + " key" });
     const save = h("button", { className: "btn primary", onclick: (e) => busy(e.currentTarget, async () => {
       msg.className = "msg"; msg.textContent = "Checking…";
       try {
@@ -1979,7 +1984,7 @@ function showKeys(at) {
     h("p", { className: "muted" }, "Your keys stay in this browser until you sign out, and only go to Google and ElevenLabs. Checking them is free. On a free Gemini key, Google may use what is sent to it to improve its products. " + DISCLOSURE),
     done);
   if (at) fields[at].focus();
-  if (K.elevenKey() && !window.demo) K.checkEleven(K.elevenKey()).then(showList, () => {});
+  if (K.elevenKey()) K.checkEleven(K.elevenKey()).then(showList, () => {});
 }
 
 // ---------- shell ----------

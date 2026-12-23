@@ -2,6 +2,8 @@
 
 Changes ported from the private VlogMe repo. Newest first.
 
+- 2026-12-23 (1.1.2): The key boxes are plain text boxes, so dictation and clipboard tools can fill them (private 1.19.2). Only here: sample mode says to sign in first instead of showing key boxes that can't save.
+
 - 2026-12-23 (1.1.1): The Keys pop-up has a button straight to each service's API key page (private 1.19.1).
 
 - 2026-12-23 (1.1.0): Made in both versions at once (private 1.19.0). Quick Access always lists Google Drive, Google Photos, YouTube, Google Gemini and ElevenLabs, each Connected or Disconnected with a Connect button, on phones too; the Keys pop-up gets Disconnect. The private version now has the Keys button as well. Only here: "Remember my keys" is gone, keys stay in this browser until sign-out and are dropped if another Google account signs in.
