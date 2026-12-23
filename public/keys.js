@@ -53,7 +53,7 @@ export async function checkEleven(key) {
   const headers = { 'xi-api-key': key };
   const r = await fetch(ELEVEN + 'v2/voices?page_size=100&include_total_count=false', { headers }).catch(reach('ElevenLabs'));
   if (!r.ok) throw await elevenError(r);
-  const voices = ((await r.json()).voices || []).map((v) => ({ id: v.voice_id, name: v.name }));
+  const voices = ((await r.json()).voices || []).map((v) => ({ id: v.voice_id, name: v.name, gender: v.labels?.gender }));
   if (!voices.length) throw new Error('Your ElevenLabs account has no voices yet. Add one under Voices in ElevenLabs, then try again.');
   return voices;
 }

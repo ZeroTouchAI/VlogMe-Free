@@ -31,20 +31,20 @@
 
   /* shell */
   #app { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 100dvh; }
-  .side { background: var(--side); border-right: 1px solid var(--line); padding: 1.1rem .9rem; display: flex; flex-direction: column; gap: 1.2rem; position: sticky; top: 0; height: 100dvh; overflow: auto; }
+  .side { background: var(--side); border-right: 1px solid var(--line); padding: 1.1rem .9rem; display: flex; flex-direction: column; gap: 1.2rem; position: sticky; top: 0; height: 100dvh; overflow: auto; scrollbar-width: thin; }
   .side nav { display: grid; gap: .25rem; }
   .side nav button, .side-foot button { display: flex; align-items: center; gap: .8rem; width: 100%; background: none; border: 0; color: var(--ink); font: inherit; font-weight: 500; padding: .7rem .9rem; border-radius: 10px; cursor: pointer; text-align: left; }
   .side nav button:hover, .side-foot button:hover { background: var(--raised); }
   .side nav button.on { background: var(--grad); font-weight: 700; }
   .side-title { font-size: .8rem; color: var(--muted); padding: .9rem .4rem 0; border-top: 1px solid var(--line); }
-  .account { display: flex; align-items: center; gap: .55rem; padding: .45rem 0 .45rem .4rem; }
+  .account { display: flex; align-items: center; gap: .5rem; padding: .45rem 0; }
   .account .tile { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--raised); flex: none; }
   .account b { display: block; font-weight: 600; white-space: nowrap; }
   .account small { font-size: .78rem; color: var(--muted); }
   .account small.ok { color: var(--green); }
   .account small.off { color: var(--red); }
   .account small { white-space: nowrap; }
-  #accounts .btn { margin-left: auto; padding: .3rem .5rem; font-size: .74rem; }
+  #accounts .btn { margin-left: auto; padding: .3rem .45rem; font-size: .72rem; }
   .account small::before { content: ""; display: inline-block; width: .42rem; height: .42rem; border-radius: 50%; background: currentColor; margin-right: .4rem; vertical-align: .1em; }
   .side-foot { margin-top: auto; }
   /* Help & Support: one fold-out per feature. */

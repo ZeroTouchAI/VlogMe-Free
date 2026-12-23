@@ -65,7 +65,7 @@ const DEFAULTS = {
 
 // Icon shapes (Lucide, ISC licence). Fixed strings, never user data.
 // Shown at the top of the dashboard. Bump it with every change, with the one in makers.js and package.json.
-const VERSION = "1.1.5";
+const VERSION = "1.1.6";
 // The owner's ElevenLabs affiliate link (PartnerStack). Every link from the dashboard to ElevenLabs
 // goes through it, so sign-ups and upgrades made from VlogMe count as the owner's referrals.
 const ELEVENLABS_LINK = REFERRALS.find((x) => x.id === "elevenlabs").url;
@@ -409,6 +409,16 @@ function set(key, value) {
   }, 700);
 }
 
+// The voices in the person's ElevenLabs account, and which one is the default. They join the ones added in My Voices.
+let myVoices = { voices: [], voice: "" };
+const allVoices = () => [...settings.voices, ...myVoices.voices.filter((v) => !settings.voices.some((s) => s.id === v.id))];
+const defaultName = () => { const v = allVoices().find((x) => x.id === myVoices.voice); return v ? `${v.name} (default)` : "Default voice"; };
+function gotVoices(now) {
+  myVoices = now;
+  if (settings.voice && !allVoices().some((v) => v.id === settings.voice)) settings.voice = ""; // from an account no longer connected
+  drawSettings(); drawChips();
+}
+
 function drawSettings() {
   drawPresets();
   const toggle = (key) => h("input", { type: "checkbox", className: "switch", checked: settings[key], ariaLabel: key, onchange: (e) => set(key, e.target.checked) });
@@ -428,10 +438,10 @@ function drawSettings() {
       if (e.target.value === "+voices") { e.target.value = settings.voice; return showVoices(); }
       set("voice", e.target.value);
     } },
-      h("option", { value: "" }, "Default voice"),
+      h("option", { value: "" }, defaultName()),
       // One group per tag: "Female voices", "Male voices", "Neutral voices". Untagged voices count as neutral.
       Object.entries(GENDERS).map(([key, label]) => {
-        const tagged = settings.voices.filter((v) => (GENDERS[v.gender] ? v.gender : "neutral") === key);
+        const tagged = allVoices().filter((v) => (GENDERS[v.gender] ? v.gender : "neutral") === key);
         return tagged.length && h("optgroup", { label: label + " voices" },
           tagged.map((v) => h("option", { value: v.id, selected: v.id === settings.voice }, v.name)));
       }),
@@ -533,7 +543,7 @@ const HELP = [
     ["3. Choose Your Format", "Tick the versions you want, as many as you like: 16:9 YouTube (widescreen, ticked to start with), 4:5 Instagram feed (the tallest shape Instagram's feed shows), and 9:16 Shorts (3 short cuts of the best parts, for YouTube Shorts, Reels and TikTok). They all come from the same script and voiceover, so the extra ones cost no voice credits, but each full-length one adds to the build time. YouTube or Instagram must be ticked: Shorts are cut from the full video. With Upload to YouTube on, the 16:9 video and the Shorts go to YouTube; the Instagram version is saved to your Google Drive for you to post yourself. Instagram takes a video up to 15 minutes from a phone or scheduling tool, so a longer Instagram version is made in even parts (Part 1 of 2, and so on), each one a card in My Feeds. You can add or remove versions later in Re-edit, for free. The Instagram version always fills its frame (no blurred borders): wide clips have their sides trimmed, keeping the middle."],
     ["4. Customize Your Video", "A button for every Video Setting, so you can check them before you start. Press one to jump to that setting. Add notes for the script: where you were, who's in it, what happened. That's what makes it sound like you."],
     ["Keys", "VlogMe uses two keys of your own: Google Gemini (free; it watches your clips and writes the script) and ElevenLabs (the voiceover). Press Keys in the menu to add or change them; the steps for getting each one are there. Quick Access shows whether each one is connected. They stay in this browser and only go to Google and ElevenLabs; signing out removes them, and so does Disconnect."],
-    ["Set up ElevenLabs", "1. Sign up for ElevenLabs with the link below. 2. In ElevenLabs, open Developers, then API Keys, and press Create Key. 3. In the list of permissions, set Text to Speech to Access, then scroll down and set Voices to Read and User to Access (so VlogMe can show your Voice Credits). If you can't find those, turn Restrict Key off instead: the key then works for everything in your ElevenLabs account, so don't share it. 4. Copy the key straight away: it starts with sk_ and is only shown once. Don't copy the key's ID (a long string that doesn't start with sk_), it won't work. 5. Press Keys in VlogMe's menu, paste it there and press Save and check. If it says what's wrong (key ID used, missing permission), fix that in ElevenLabs.", ["Sign up for ElevenLabs", ELEVENLABS_LINK]],
+    ["Set up ElevenLabs", "1. Sign up for ElevenLabs with the link below. 2. In ElevenLabs, open Developers, then API Keys, and press Create Key. 3. Turn Restrict Key off and create the key. It works for your whole ElevenLabs account, so don't share it. 4. Copy the key straight away: it starts with sk_ and is only shown once. Don't copy the key's ID (a long string that doesn't start with sk_), it won't work. 5. Press Keys in VlogMe's menu, paste it there and press Save and check. If it says what's wrong (key ID used, missing permission), fix that in ElevenLabs.", ["Sign up for ElevenLabs", ELEVENLABS_LINK]],
     ["What costs money", "Only the voiceover (ElevenLabs), and only once per script. Writing scripts, rewriting parts, Shorts and re-edits don't record the voice again. With Review Script First on, nothing is spent until you approve the script."],
   ]],
   ["Video Settings", [
@@ -631,8 +641,8 @@ function drawFormats() {
 
 // Step 4 shows the current Video Settings at a glance. Pressing one jumps to that setting.
 function drawChips() {
-  const picked = settings.voices.find((v) => v.id === settings.voice);
-  const voice = picked ? `${picked.name} (${GENDERS[picked.gender] || GENDERS.neutral})` : "Default voice";
+  const picked = allVoices().find((v) => v.id === settings.voice);
+  const voice = picked ? `${picked.name} (${GENDERS[picked.gender] || GENDERS.neutral})` : defaultName();
   const chip = (shape, colour, title, value, card = "settingsCard") => {
     const tile = h("div", { className: "ico" }, icon(shape));
     tile.style.background = colour;
@@ -940,7 +950,7 @@ function drawVideos() {
   if (listOpen === "shorts") showAllShorts();
   if (listOpen === "feeds") showAllFeeds();
   $("notices").replaceChildren(...[
-    window.demo && banner("These are sample videos, so you can see how it looks. Nothing here is saved, except your keys if you add them. Sign in with Google to make your own."),
+    window.demo && banner("These are sample videos, so you can see how it looks. Nothing here is saved, except your keys and default voice if you add them. Sign in with Google to make your own."),
     runsError && banner("Can't see what's being made right now. " + runsError),
     leftovers.length && h("div", { className: "banner" }, icon("alert"),
       h("span", { style: "flex:1" }, `${leftovers.length} video${leftovers.length === 1 ? " was" : "s were"} deleted in Google Drive, so ${leftovers.length === 1 ? "it is" : "they are"} no longer listed. The original clips are still in your Drive.`),
@@ -1606,7 +1616,7 @@ async function showReedit(p) {
 // owner is choosing to pay again). With Review Script First on, it stops at the script, as usual.
 function redoBox(p, look) {
   const styles = Object.fromEntries(Object.entries(STYLES).map(([k, [label]]) => [k, label]));
-  const voices = { "": "Default voice", ...Object.fromEntries(settings.voices.map((v) => [v.id, v.name])) };
+  const voices = { "": defaultName(), ...Object.fromEntries(allVoices().map((v) => [v.id, v.name])) };
   const pick = (key, choices, num) => h("select", { ariaLabel: "Redo " + key, onchange: (e) => (look[key] = num ? Number(e.target.value) : e.target.value) },
     optionsFor(choices, String(look[key] ?? "")));
   const line = (title, control) => h("label", { className: "field reedit" }, title, control);
@@ -1849,7 +1859,7 @@ function showVoices() {
   if (!settings.voices.length) voiceRow();
 
   openSheet("My Voices",
-    h("p", { className: "muted", style: "margin-bottom:1rem" }, "Paste voice IDs from ElevenLabs (Voices, the ⋯ next to a voice, Copy voice ID) and tag each one. They appear in the Voice menu, grouped by tag. ",
+    h("p", { className: "muted", style: "margin-bottom:1rem" }, "The voices in your ElevenLabs account are already in the Voice menu. To give one your own name or tag, or to add another, paste its voice ID here (in ElevenLabs: Voices, the ⋯ next to a voice, Copy voice ID). ",
       h("a", { href: ELEVENLABS_LINK, target: "_blank", rel: "noopener" }, "Find or clone voices on ElevenLabs"), "."),
     box,
     h("button", { className: "link", style: "margin-bottom:1.25rem", onclick: () => voiceRow() }, icon("plus"), "Add a voice"),
@@ -1858,7 +1868,7 @@ function showVoices() {
         .map((row) => { const [n, id] = row.querySelectorAll("input"); return { name: n.value.trim(), id: id.value.trim(), gender: row.querySelector("select").value }; })
         .filter((v) => v.id)
         .map((v) => ({ ...v, name: v.name || v.id }));
-      if (!voices.some((v) => v.id === settings.voice)) settings.voice = "";
+      if (![...voices, ...myVoices.voices].some((v) => v.id === settings.voice)) settings.voice = "";
       set("voices", voices);
       drawSettings();
       $("sheet").close();
@@ -1912,12 +1922,13 @@ function showAccount() {
 // The person's own Gemini and ElevenLabs keys (see keys.js). Opens by itself after signing in while one is missing, and
 // from Quick Access, straight at the key asked for.
 function showKeys(at) {
-  const voicePick = h("select", { ariaLabel: "Default voice", onchange: (e) => K.save("vm_voice", e.target.value) });
+  const voicePick = h("select", { ariaLabel: "Default voice", onchange: (e) => { K.save("vm_voice", e.target.value); set("voice", ""); gotVoices({ ...myVoices, voice: e.target.value }); } });
   const voiceRow = h("label", { className: "field", hidden: true }, "Default voice", h("span", { className: "hint" }, "Reads your videos unless you pick another under Voice."), voicePick);
   const showList = (voices) => {
     if (!voices.some((v) => v.id === K.defaultVoice())) K.save("vm_voice", voices[0].id);
     voicePick.replaceChildren(...voices.map((v) => h("option", { value: v.id, selected: v.id === K.defaultVoice() }, v.name)));
     voiceRow.hidden = false;
+    gotVoices({ voices, voice: K.defaultVoice() });
   };
   const fields = {};
   const box = (title, name, has, steps, link, check) => {
@@ -1940,7 +1951,7 @@ function showKeys(at) {
       if (!await ask(`Disconnect ${title.replace(/^\d\. | \(.*/g, "")}?`, "No videos can be made until you paste a key again.", { confirmLabel: "Disconnect", danger: true })) return;
       K.save(name, "");
       msg.textContent = "";
-      if (name === "vm_eleven") voiceRow.hidden = true;
+      if (name === "vm_eleven") { voiceRow.hidden = true; gotVoices({ voices: [], voice: "" }); }
       draw();
     }) }, "Disconnect");
     const show = () => {
@@ -1972,8 +1983,7 @@ function showKeys(at) {
     box("2. ElevenLabs (the voice)", "vm_eleven", K.elevenKey, h("ol", {},
       li(out(ELEVENLABS_LINK, "Sign up for ElevenLabs"), ", or log in if you have an account."),
       li("Open ", out(LINKS.elevenKey, "Developers, then API Keys"), " and press ", b("Create Key"), "."),
-      li("In the list of permissions, set ", b("Text to Speech"), " to Access. Then scroll down that list: set ", b("Voices"), " to Read and ", b("User"), " to Access (it shows your voice credits). Leave the rest as it is."),
-      li(b("Can't find those?"), " Turn ", b("Restrict Key"), " off instead. The key then works for everything in your ElevenLabs account, so don't share it."),
+      li("Turn ", b("Restrict Key"), " off and create the key. It works for your whole ElevenLabs account, so don't share it."),
       li("Copy the key straight away (it starts with ", b("sk_"), " and is only shown once), paste it below and press ", b("Save and check"), ".")),
       go(LINKS.elevenKey, "Get your ElevenLabs key"),
       async (key) => showList(await K.checkEleven(key))),
@@ -2064,6 +2074,7 @@ async function start() {
     return;
   }
   drawUser(); drawAccounts(); drawSettings(); drawStyles(); drawFormats(); drawChips(); drawFiles();
+  if (K.elevenKey()) K.checkEleven(K.elevenKey()).then((voices) => gotVoices({ voices, voice: K.defaultVoice() }), () => {});
   if (!K.ready()) showKeys(); // nothing can be made without them
   await refreshVideos();
 }
