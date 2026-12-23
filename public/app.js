@@ -164,7 +164,8 @@ async function makeProxy(clip, i) {
   const ff = await getFFmpeg();
   await ff.writeFile(clip.name, await window.FFmpegUtil.fetchFile(clip.file));
   const out = `p${i}.mp4`;
-  const code = await ff.exec(['-i', clip.name, '-vf', 'scale=-2:360,fps=4', '-an', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '35', out]);
+  // -map_metadata -1 strips the GPS location phones save in a clip, so it never reaches Gemini.
+  const code = await ff.exec(['-i', clip.name, '-map_metadata', '-1', '-vf', 'scale=-2:360,fps=4', '-an', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '35', out]);
   if (code !== 0) throw new Error(`Could not read ${clip.file.name}. Try converting it to H.264 MP4 first.`);
   const data = await ff.readFile(out);
   await ff.deleteFile(out);
@@ -439,7 +440,7 @@ async function render() {
     let code;
     if (moment.photo) {
       log(`Segment ${i + 1}/${rows.length}: building photo scene (${dur.toFixed(1)}s)...`);
-      await ff.writeFile(`ph${i}.jpg`, state.clips[moment.clip].bytes);
+      await ff.writeFile(`ph${i}.jpg`, state.clips[moment.clip].bytes.slice()); // a copy: writeFile empties the array it is given
       const n = Math.max(1, Math.round(dur * 30));
       // A slow zoom (Ken Burns) so a still photo feels alive. If that filter fails, fall back to a still.
       const pvf = `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,zoompan=z='1+0.08*on/${n}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=30,format=yuv420p`;
@@ -819,7 +820,7 @@ function initAuthUi() {
     catch (e) { $('loginMsg').textContent = e.message || 'Sign-in failed.'; }
     finally { $('googleBtn').disabled = false; }
   });
-  $('signOut').addEventListener('click', () => { signOut(); clearKeys(); $('userChip').hidden = true; showLogin(); });
+  $('signOut').addEventListener('click', () => { signOut(); clearKeys(); location.replace('/'); }); // a fresh page drops Google access, clips, script and video from memory
   const reconnect = async () => {
     $('reconnectNow').disabled = true;
     $('reconnectMsg').textContent = '';
