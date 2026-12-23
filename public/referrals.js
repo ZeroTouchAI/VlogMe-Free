@@ -9,6 +9,7 @@ export const SUPPORT_EMAIL = 'info@zerotouchai.com';
 // Plain (non-affiliate) helper links.
 export const LINKS = {
   geminiKey: 'https://aistudio.google.com/apikey',
+  elevenKey: 'https://elevenlabs.io/app/developers/api-keys',
   pixabayMusic: 'https://pixabay.com/music/',
 };
 

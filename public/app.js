@@ -65,7 +65,7 @@ const DEFAULTS = {
 
 // Icon shapes (Lucide, ISC licence). Fixed strings, never user data.
 // Shown at the top of the dashboard. Bump it with every change, with the one in makers.js and package.json.
-const VERSION = "1.1.0";
+const VERSION = "1.1.1";
 // The owner's ElevenLabs affiliate link (PartnerStack). Every link from the dashboard to ElevenLabs
 // goes through it, so sign-ups and upgrades made from VlogMe count as the owner's referrals.
 const ELEVENLABS_LINK = REFERRALS.find((x) => x.id === "elevenlabs").url;
@@ -1920,7 +1920,7 @@ function showKeys(at) {
     voiceRow.hidden = false;
   };
   const fields = {};
-  const box = (title, name, has, steps, check) => {
+  const box = (title, name, has, steps, link, check) => {
     const state = h("span", { className: "state" }), msg = h("p", { className: "msg" });
     msg.setAttribute("role", "status");
     const field = fields[name] = h("input", { type: "password", autocomplete: "off", spellcheck: false, ariaLabel: title + " key" });
@@ -1952,11 +1952,12 @@ function showKeys(at) {
     const draw = () => { show(); drawAccounts(); done.hidden = !K.ready(); if (name === "vm_eleven") drawCredits(); };
     show();
     field.onkeydown = (e) => e.key === "Enter" && save.click();
-    return h("div", { className: "keybox" }, h("h3", {}, icon("key"), title, state), steps, h("label", { className: "field" }, "Key", field), h("div", { className: "actions" }, save, remove), msg);
+    return h("div", { className: "keybox" }, h("h3", {}, icon("key"), title, state), steps, h("div", { className: "actions keylink" }, link), h("label", { className: "field" }, "Key", field), h("div", { className: "actions" }, save, remove), msg);
   };
   const b = (text) => h("b", {}, text);
   const li = (...kids) => h("li", {}, ...kids);
   const out = (href, text) => h("a", { href, target: "_blank", rel: "noopener" }, text);
+  const go = (href, text) => h("a", { className: "btn small", href, target: "_blank", rel: "noopener" }, text, icon("arrow"));
   const done = h("button", { className: "btn success big gap-top", hidden: !K.ready(), onclick: () => $("sheet").close() }, icon("check"), "All set: start making videos");
   openSheet(K.ready() ? "Keys" : "Connect your keys to start",
     h("p", { className: "muted" }, K.ready() ? "Change a key any time: paste the new one and it replaces the old one."
@@ -1965,12 +1966,14 @@ function showKeys(at) {
       li("Open ", out(LINKS.geminiKey, "aistudio.google.com/apikey"), " and sign in with your Google account."),
       li("Press ", b("Create API key"), ". If it asks for a project, choose the one it offers or create one."),
       li("Copy the key, paste it below and press ", b("Save and check"), ".")),
+      go(LINKS.geminiKey, "Get your Gemini key"),
       async (key) => K.save("vm_model", await K.checkGemini(key))),
     box("2. ElevenLabs (the voice)", "vm_eleven", K.elevenKey, h("ol", {},
       li(out(ELEVENLABS_LINK, "Sign up for ElevenLabs"), ", or log in if you have an account."),
-      li("Open ", b("Developers"), ", then ", b("API Keys"), ", and press ", b("Create API Key"), "."),
+      li("Open ", out(LINKS.elevenKey, "Developers, then API Keys"), " and press ", b("Create API Key"), "."),
       li("Set ", b("Text to Speech"), " to Access, ", b("Voices"), " to Read and ", b("User"), " to Read. Leave the rest on No Access, and leave ", b("Restrict by IP address"), " off."),
       li("Copy the key straight away (it starts with ", b("sk_"), " and is only shown once), paste it below and press ", b("Save and check"), ".")),
+      go(LINKS.elevenKey, "Get your ElevenLabs key"),
       async (key) => showList(await K.checkEleven(key))),
     voiceRow,
     h("p", { className: "muted" }, "Your keys stay in this browser until you sign out, and only go to Google and ElevenLabs. Checking them is free. On a free Gemini key, Google may use what is sent to it to improve its products. " + DISCLOSURE),

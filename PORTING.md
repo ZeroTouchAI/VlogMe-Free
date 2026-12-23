@@ -2,6 +2,8 @@
 
 Changes ported from the private VlogMe repo. Newest first.
 
+- 2026-12-23 (1.1.1): The Keys pop-up has a button straight to each service's API key page (private 1.19.1).
+
 - 2026-12-23 (1.1.0): Made in both versions at once (private 1.19.0). Quick Access always lists Google Drive, Google Photos, YouTube, Google Gemini and ElevenLabs, each Connected or Disconnected with a Connect button, on phones too; the Keys pop-up gets Disconnect. The private version now has the Keys button as well. Only here: "Remember my keys" is gone, keys stay in this browser until sign-out and are dropped if another Google account signs in.
 
 - 2026-12-23 (1.0.0): The full dashboard and engine of VlogMe 1.18.3, everything it can do. `web/index.html` and `web/app.js` were ported nearly line for line, `src/create_vlog.py` became `engine.js`, `writer.js`, `timeline.js` and `render.js`. On purpose different: Google sign-in instead of a password, the Keys pop-up, notifications instead of emails, no bundled music, a YouTube refusal doesn't fail the video, a paid voiceover is saved at once so a retry never charges, chapters and the chosen clip order survive (the private version loses both).

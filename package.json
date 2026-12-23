@@ -1,6 +1,6 @@
 {
   "name": "vlogme-free",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Free, browser-based AI vlog maker. Bring your own Gemini and ElevenLabs keys.",
   "scripts": {

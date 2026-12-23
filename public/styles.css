@@ -582,6 +582,7 @@
 .keybox h3 .state.ok { color: var(--green); }
 .keybox ol { margin: .4rem 0 .8rem; padding-left: 1.3rem; color: var(--muted); }
 .keybox ~ .field, .keybox ~ .muted { margin-top: 1rem; }
+.keylink { margin-bottom: .9rem; }
 .keybox li { margin: .3rem 0; }
 .keybox li b { color: var(--ink); }
 .keybox .msg { min-height: 1.3em; margin-top: .5rem; font-size: .84rem; color: var(--muted); }
