@@ -2,6 +2,8 @@
 
 Changes ported from the private VlogMe repo. Newest first.
 
+- 2026-12-23 (1.1.4): Fixed in both (private 1.19.3): handlers written as `(e) => test && act()` returned false, which cancelled all typing and pasting in the key boxes and the Rename box, links on video cards, and Tab on the upload area.
+
 - 2026-12-23 (1.1.3): Only here: keys can be added in sample mode too (checked for real, kept for the sign-in that follows).
 
 - 2026-12-23 (1.1.2): The key boxes are plain text boxes, so dictation and clipboard tools can fill them (private 1.19.2).

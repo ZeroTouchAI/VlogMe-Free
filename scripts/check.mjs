@@ -71,4 +71,7 @@ const K = await import('../public/keys.js');
 K.belongTo('ann'); K.save('vm_gemini', 'g'); assert.ok(!K.ready());
 K.save('vm_eleven', 'e'); K.belongTo('ann'); assert.ok(K.ready());
 K.belongTo('bob'); assert.ok(!K.geminiKey() && !K.elevenKey());
+// A handler that returns false cancels what was pressed: "(e) => e.key === 'Enter' && go()" stops all typing.
+const { readFileSync } = await import('node:fs');
+for (const line of readFileSync(new URL('../public/app.js', import.meta.url), 'utf8').split('\n')) assert.ok(!/\bon(key\w+|click|paste|beforeinput|wheel|touch\w+|drag\w*|pointer\w+|mouse\w+)(:| =) (\([^)]*\)|\w+) => [^{,\n]*&&/.test(line), 'this handler can cancel keys or clicks: ' + line.trim());
 console.log('all checks passed');

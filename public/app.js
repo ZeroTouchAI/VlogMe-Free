@@ -65,7 +65,7 @@ const DEFAULTS = {
 
 // Icon shapes (Lucide, ISC licence). Fixed strings, never user data.
 // Shown at the top of the dashboard. Bump it with every change, with the one in makers.js and package.json.
-const VERSION = "1.1.3";
+const VERSION = "1.1.4";
 // The owner's ElevenLabs affiliate link (PartnerStack). Every link from the dashboard to ElevenLabs
 // goes through it, so sign-ups and upgrades made from VlogMe count as the owner's referrals.
 const ELEVENLABS_LINK = REFERRALS.find((x) => x.id === "elevenlabs").url;
@@ -215,7 +215,7 @@ function ask(title, message, { confirmLabel = "OK", cancelLabel = "Cancel", dang
         h("button", { className: "btn", onclick: () => finish(field ? null : false) }, cancelLabel)),
     ].filter(Boolean));
     dlg.onclose = () => resolve(field ? null : undefined); // Esc: falsy like Cancel, but told apart when it matters
-    if (field) field.onkeydown = (e) => e.key === "Enter" && finish(field.value);
+    if (field) field.onkeydown = (e) => { if (e.key === "Enter") finish(field.value); };
     dlg.showModal();
     (field || dlg.querySelector(".actions .btn:last-child")).focus(); // never land on the destructive button
     if (field) field.select();
@@ -994,7 +994,7 @@ function videoCard(p) {
   return h("div", {
       className: "vcard" + (open ? " opens" : ""),
       // A click on a button or link inside does its own thing; anywhere else opens the video.
-      onclick: (e) => open && !e.target.closest("button, a") && open(),
+      onclick: (e) => { if (open && !e.target.closest("button, a")) open(); },
     },
     thumb(p.thumb, p.name),
     h("div", { className: "vtop" }, badge(st.key)),
@@ -1259,7 +1259,7 @@ function shortCard(short) {
   const open = h("button", { className: "btn small open", onclick: () => playShort(short) }, icon("play"), "Play");
   return h("div", {
       className: "vcard short" + (short.preparing ? "" : " opens"),
-      onclick: (e) => !short.preparing && !e.target.closest("button, a") && open.click(),
+      onclick: (e) => { if (!short.preparing && !e.target.closest("button, a")) open.click(); },
     },
     thumb(short.thumb, short.parent + short.n),
     h("div", { className: "vtop" }, badge(short.preparing ? "preparing" : "done")),
@@ -1280,7 +1280,7 @@ function feedCard(feed) {
   const open = h("button", { className: "btn small open", onclick: () => playFeed(feed) }, icon("play"), "Play");
   return h("div", {
       className: "vcard feed" + (feed.preparing ? "" : " opens"),
-      onclick: (e) => !feed.preparing && !e.target.closest("button, a") && open.click(),
+      onclick: (e) => { if (!feed.preparing && !e.target.closest("button, a")) open.click(); },
     },
     thumb(feed.thumb, feed.parent + " Instagram"),
     h("div", { className: "vtop" }, badge(feed.preparing ? "preparing" : "done")),
@@ -1952,7 +1952,7 @@ function showKeys(at) {
     };
     const draw = () => { show(); drawAccounts(); done.hidden = !K.ready(); if (name === "vm_eleven") drawCredits(); };
     show();
-    field.onkeydown = (e) => e.key === "Enter" && save.click();
+    field.onkeydown = (e) => { if (e.key === "Enter") save.click(); }; // braces matter: a handler that returns false cancels the key
     return h("div", { className: "keybox" }, h("h3", {}, icon("key"), title, state), steps, h("div", { className: "actions keylink" }, link), h("label", { className: "field" }, "Key", field), h("div", { className: "actions" }, save, remove), msg);
   };
   const b = (text) => h("b", {}, text);
@@ -2125,7 +2125,7 @@ $("createBtn").onclick = (e) => busy(e.currentTarget, createVideo);
 
 const drop = $("drop");
 drop.onclick = () => $("fileInput").click();
-drop.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && $("fileInput").click();
+drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") $("fileInput").click(); };
 drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); addFiles(e.dataTransfer.files); };
