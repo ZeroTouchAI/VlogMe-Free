@@ -62,4 +62,13 @@ assert.equal(T.chunkScript(text, 20).join(' '), text);
 const { parseAnswer } = await import('../public/keys.js');
 for (const t of ['{"a":{"b":1}}', '{"a":{"b":1}}}', '{"a":{"b":1}} ok}', '{"a":{"b":1}}\n```']) assert.deepEqual(parseAnswer(t), { a: { b: 1 } });
 for (const t of ['', '}', '}}', 'nope', '{"a":']) assert.throws(() => parseAnswer(t));
+
+// Keys are kept for the account that added them, and dropped when another one signs in.
+const kept = new Map();
+globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+globalThis.window = {};
+const K = await import('../public/keys.js');
+K.belongTo('ann'); K.save('vm_gemini', 'g'); assert.ok(!K.ready());
+K.save('vm_eleven', 'e'); K.belongTo('ann'); assert.ok(K.ready());
+K.belongTo('bob'); assert.ok(!K.geminiKey() && !K.elevenKey());
 console.log('all checks passed');

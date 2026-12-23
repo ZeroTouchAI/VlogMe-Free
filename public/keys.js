@@ -1,26 +1,28 @@
-// The person's own Gemini and ElevenLabs keys. Kept in this browser only: for this tab, or on this device when they
-// tick Remember. Sent only to Google and ElevenLabs. Never saved to Drive.
+// The person's own Gemini and ElevenLabs keys. Kept in this browser only, until they sign out.
+// Sent only to Google and ElevenLabs. Never saved to Drive.
 import { refused } from './drive.js';
 
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/';
 const ELEVEN = 'https://api.elevenlabs.io/';
 export const NAMES = ['vm_gemini', 'vm_eleven', 'vm_model', 'vm_voice'];
 const MODEL = 'gemini-3.1-flash-lite';
-const stores = () => { try { return [sessionStorage, localStorage]; } catch { return []; } };
-const get = (name) => stores().map((s) => s.getItem(name)).find(Boolean) || '';
+const get = (name) => { try { return localStorage.getItem(name) || ''; } catch { return ''; } };
 export const geminiKey = () => get('vm_gemini');
 export const elevenKey = () => get('vm_eleven');
 export const model = () => get('vm_model') || MODEL;
 export const defaultVoice = () => get('vm_voice');
 export const ready = () => Boolean(window.demo || (geminiKey() && elevenKey()));
-export const remembered = () => { try { return Boolean(localStorage.getItem('vm_gemini') || localStorage.getItem('vm_eleven')); } catch { return false; } };
 
-export function save(name, value, remember = remembered()) {
-  for (const s of stores()) s.removeItem(name);
-  if (value) stores()[remember ? 1 : 0]?.setItem(name, value);
+export function save(name, value) {
+  try { value ? localStorage.setItem(name, value) : localStorage.removeItem(name); }
+  catch { throw new Error("This browser doesn't let VlogMe keep your key. Allow site data for this page (or leave private mode) and try again."); }
 }
-export function setRemember(on) { for (const n of NAMES) save(n, get(n), on); }
-export function forget() { for (const s of stores()) for (const n of NAMES) s.removeItem(n); }
+export function forget() { try { for (const n of [...NAMES, 'vm_owner']) localStorage.removeItem(n); } catch { /* nothing could be stored */ } }
+// Keys belong to the Google account that added them: someone else signing in on this device never gets to use them.
+export function belongTo(account) {
+  if (get('vm_owner') && get('vm_owner') !== account) forget();
+  try { localStorage.setItem('vm_owner', account); } catch { /* nothing can be stored: no keys to protect */ }
+}
 
 const reach = (who) => (e) => { throw e instanceof TypeError ? new Error(`Couldn't reach ${who}. Check your connection or ad blocker and try again.`) : e; };
 

@@ -65,7 +65,7 @@ const DEFAULTS = {
 
 // Icon shapes (Lucide, ISC licence). Fixed strings, never user data.
 // Shown at the top of the dashboard. Bump it with every change, with the one in makers.js and package.json.
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 // The owner's ElevenLabs affiliate link (PartnerStack). Every link from the dashboard to ElevenLabs
 // goes through it, so sign-ups and upgrades made from VlogMe count as the owner's referrals.
 const ELEVENLABS_LINK = REFERRALS.find((x) => x.id === "elevenlabs").url;
@@ -113,6 +113,7 @@ const ICONS = {
   drop: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
   bolt: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
   layout: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/>',
+  eleven: '<path d="M9 5v14M15 5v14"/>',
   sparkle: '<path d="M12 3l1.9 5.6 5.6 1.9-5.6 1.9L12 18l-1.9-5.6-5.6-1.9 5.6-1.9z"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   pencil: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
@@ -381,7 +382,7 @@ async function getReady() {
   if (!K.ready()) { showKeys(); throw new Error("Connect your keys first, then try again."); }
   if (window.demo) return;
   if (window.Notification?.permission === "default") Notification.requestPermission().catch(() => {});
-  if (G.minutesLeft() < 25) await G.signIn().catch(() => {}); // if it doesn't work now, a pop-up asks when it's needed
+  if (G.minutesLeft() < 25) await G.signIn().then(drawAccounts, () => {}); // if it doesn't work now, a pop-up asks when it's needed
 }
 function notify(title, body) {
   if (window.Notification?.permission !== "granted" || document.hasFocus()) return;
@@ -531,7 +532,7 @@ const HELP = [
     ["2. Choose Your Style", "What the video is about: travel, cooking, fitness, pets, home tours, food reviews, unboxing and so on (18 in all). It sets the voice and the kind of things the script talks about."],
     ["3. Choose Your Format", "Tick the versions you want, as many as you like: 16:9 YouTube (widescreen, ticked to start with), 4:5 Instagram feed (the tallest shape Instagram's feed shows), and 9:16 Shorts (3 short cuts of the best parts, for YouTube Shorts, Reels and TikTok). They all come from the same script and voiceover, so the extra ones cost no voice credits, but each full-length one adds to the build time. YouTube or Instagram must be ticked: Shorts are cut from the full video. With Upload to YouTube on, the 16:9 video and the Shorts go to YouTube; the Instagram version is saved to your Google Drive for you to post yourself. Instagram takes a video up to 15 minutes from a phone or scheduling tool, so a longer Instagram version is made in even parts (Part 1 of 2, and so on), each one a card in My Feeds. You can add or remove versions later in Re-edit, for free. The Instagram version always fills its frame (no blurred borders): wide clips have their sides trimmed, keeping the middle."],
     ["4. Customize Your Video", "A button for every Video Setting, so you can check them before you start. Press one to jump to that setting. Add notes for the script: where you were, who's in it, what happened. That's what makes it sound like you."],
-    ["Keys", "VlogMe uses two keys of your own: Google Gemini (free; it watches your clips and writes the script) and ElevenLabs (the voiceover). Press Keys in the menu to add or change them; the steps for getting each one are there. They stay in this browser and only go to Google and ElevenLabs. Tick Remember to keep them on this device; signing out always removes them."],
+    ["Keys", "VlogMe uses two keys of your own: Google Gemini (free; it watches your clips and writes the script) and ElevenLabs (the voiceover). Press Keys in the menu to add or change them; the steps for getting each one are there. Quick Access shows whether each one is connected. They stay in this browser and only go to Google and ElevenLabs; signing out removes them, and so does Disconnect."],
     ["Set up ElevenLabs", "1. Sign up for ElevenLabs with the link below. 2. In ElevenLabs, open Developers, then API Keys, and press Create API Key. 3. Set Text to Speech to Access, Voices to Read, and User to Read (so VlogMe can show your Voice Credits). 4. Copy the key straight away: it starts with sk_ and is only shown once. Don't copy the key's ID (a long string that doesn't start with sk_), it won't work. 5. Press Keys in VlogMe's menu, paste it there and press Save and check. If it says what's wrong (key ID used, missing permission), fix that in ElevenLabs.", ["Sign up for ElevenLabs", ELEVENLABS_LINK]],
     ["What costs money", "Only the voiceover (ElevenLabs), and only once per script. Writing scripts, rewriting parts, Shorts and re-edits don't record the voice again. With Review Script First on, nothing is spent until you approve the script."],
   ]],
@@ -579,7 +580,7 @@ const HELP = [
   ]],
   ["Your account", [
     ["My Voices", "Add ElevenLabs voices by their voice ID and tag them female, male or neutral so they're easy to find in the Voice list."],
-    ["Quick Access", "The accounts VlogMe is connected to: Google Drive (where everything is saved), Google Photos and YouTube. They connect by themselves when you sign in. If YouTube says Not connected, press Connect and leave its box ticked."],
+    ["Quick Access", "What VlogMe is connected to: Google Drive (where everything is saved), Google Photos, YouTube, Google Gemini and ElevenLabs. The first three connect by themselves when you sign in and disconnect when you sign out; the last two connect when you add your keys. If one says Disconnected, press Connect next to it (for YouTube, leave its box ticked on Google's page)."],
     ["Your profile", "Press your name at the top right to change your photo or sign out."],
   ]],
 ];
@@ -1908,37 +1909,50 @@ function showAccount() {
 }
 
 // ---------- Keys ----------
-// The person's own Gemini and ElevenLabs keys (see keys.js). Opens by itself after signing in while one is missing.
-function showKeys() {
-  const remember = h("input", { type: "checkbox", checked: K.remembered(), onchange: (e) => K.setRemember(e.target.checked) });
+// The person's own Gemini and ElevenLabs keys (see keys.js). Opens by itself after signing in while one is missing, and
+// from Quick Access, straight at the key asked for.
+function showKeys(at) {
   const voicePick = h("select", { ariaLabel: "Default voice", onchange: (e) => K.save("vm_voice", e.target.value) });
   const voiceRow = h("label", { className: "field", hidden: true }, "Default voice", h("span", { className: "hint" }, "Reads your videos unless you pick another under Voice."), voicePick);
   const showList = (voices) => {
-    if (!voices.some((v) => v.id === K.defaultVoice())) K.save("vm_voice", voices[0].id, remember.checked);
+    if (!voices.some((v) => v.id === K.defaultVoice())) K.save("vm_voice", voices[0].id);
     voicePick.replaceChildren(...voices.map((v) => h("option", { value: v.id, selected: v.id === K.defaultVoice() }, v.name)));
     voiceRow.hidden = false;
   };
+  const fields = {};
   const box = (title, name, has, steps, check) => {
     const state = h("span", { className: "state" }), msg = h("p", { className: "msg" });
     msg.setAttribute("role", "status");
-    const draw = () => { const key = has(); state.textContent = key ? `Connected (ends in ${key.slice(-4)})` : "Not connected yet"; state.classList.toggle("ok", Boolean(key)); };
-    const field = h("input", { type: "password", autocomplete: "off", spellcheck: false, placeholder: has() ? "Paste a new key to change it" : "Paste your key here", ariaLabel: title + " key" });
+    const field = fields[name] = h("input", { type: "password", autocomplete: "off", spellcheck: false, ariaLabel: title + " key" });
     const save = h("button", { className: "btn primary", onclick: (e) => busy(e.currentTarget, async () => {
       msg.className = "msg"; msg.textContent = "Checking…";
       try {
         const key = field.value.trim();
         await check(key);
-        K.save(name, key, remember.checked);
+        K.save(name, key);
         field.value = "";
         msg.textContent = "It works.";
         draw();
-        if (name === "vm_eleven") drawCredits();
-        done.hidden = !K.ready();
       } catch (e) { msg.className = "msg bad"; msg.textContent = e.message; }
     }) }, "Save and check");
-    draw();
+    const remove = h("button", { className: "btn", onclick: (e) => busy(e.currentTarget, async () => {
+      if (!await ask(`Disconnect ${title.replace(/^\d\. | \(.*/g, "")}?`, "No videos can be made until you paste a key again.", { confirmLabel: "Disconnect", danger: true })) return;
+      K.save(name, "");
+      msg.textContent = "";
+      if (name === "vm_eleven") voiceRow.hidden = true;
+      draw();
+    }) }, "Disconnect");
+    const show = () => {
+      const key = has();
+      state.textContent = key ? `Connected (ends in ${key.slice(-4)})` : "Disconnected";
+      state.classList.toggle("ok", Boolean(key));
+      field.placeholder = key ? "Paste a new key to change it" : "Paste your key here";
+      remove.hidden = !key;
+    };
+    const draw = () => { show(); drawAccounts(); done.hidden = !K.ready(); if (name === "vm_eleven") drawCredits(); };
+    show();
     field.onkeydown = (e) => e.key === "Enter" && save.click();
-    return h("div", { className: "keybox" }, h("h3", {}, icon("key"), title, state), steps, h("label", { className: "field" }, "Key", field), h("div", { className: "actions" }, save), msg);
+    return h("div", { className: "keybox" }, h("h3", {}, icon("key"), title, state), steps, h("label", { className: "field" }, "Key", field), h("div", { className: "actions" }, save, remove), msg);
   };
   const b = (text) => h("b", {}, text);
   const li = (...kids) => h("li", {}, ...kids);
@@ -1946,12 +1960,12 @@ function showKeys() {
   const done = h("button", { className: "btn success big gap-top", hidden: !K.ready(), onclick: () => $("sheet").close() }, icon("check"), "All set: start making videos");
   openSheet(K.ready() ? "Keys" : "Connect your keys to start",
     h("p", { className: "muted" }, K.ready() ? "Change a key any time: paste the new one and it replaces the old one."
-      : "Google Drive and Google Photos are connected. Two keys of your own are still needed to use VlogMe: one for the AI that watches your clips and writes the script, one for the voice. It takes about 5 minutes, once."),
+      : "VlogMe needs two keys of your own: one for the AI that watches your clips and writes the script, one for the voice. It takes about 5 minutes, once."),
     box("1. Google Gemini (free)", "vm_gemini", K.geminiKey, h("ol", {},
       li("Open ", out(LINKS.geminiKey, "aistudio.google.com/apikey"), " and sign in with your Google account."),
       li("Press ", b("Create API key"), ". If it asks for a project, choose the one it offers or create one."),
       li("Copy the key, paste it below and press ", b("Save and check"), ".")),
-      async (key) => K.save("vm_model", await K.checkGemini(key), remember.checked)),
+      async (key) => K.save("vm_model", await K.checkGemini(key))),
     box("2. ElevenLabs (the voice)", "vm_eleven", K.elevenKey, h("ol", {},
       li(out(ELEVENLABS_LINK, "Sign up for ElevenLabs"), ", or log in if you have an account."),
       li("Open ", b("Developers"), ", then ", b("API Keys"), ", and press ", b("Create API Key"), "."),
@@ -1959,27 +1973,33 @@ function showKeys() {
       li("Copy the key straight away (it starts with ", b("sk_"), " and is only shown once), paste it below and press ", b("Save and check"), ".")),
       async (key) => showList(await K.checkEleven(key))),
     voiceRow,
-    h("label", { className: "check" }, remember, "Remember my keys on this device (don't tick this on a shared computer)"),
-    h("p", { className: "muted" }, "Your keys stay in this browser and only go to Google and ElevenLabs. Checking them is free. On a free Gemini key, Google may use what is sent to it to improve its products. " + DISCLOSURE),
+    h("p", { className: "muted" }, "Your keys stay in this browser until you sign out, and only go to Google and ElevenLabs. Checking them is free. On a free Gemini key, Google may use what is sent to it to improve its products. " + DISCLOSURE),
     done);
+  if (at) fields[at].focus();
   if (K.elevenKey() && !window.demo) K.checkEleven(K.elevenKey()).then(showList, () => {});
 }
 
 // ---------- shell ----------
 
-// Which Google services this sign-in can reach. Drive and Photos always; YouTube unless its box was unticked.
+// What VlogMe is connected to. Google's three come with the sign-in (YouTube unless its box was unticked), the other two
+// with their keys. All five always show; one that isn't connected has a Connect button.
+const links = () => [
+  ["folder", "Google Drive", G.connected("drive")], ["image", "Google Photos", G.connected("photos")], ["yt", "YouTube", G.connected("youtube")],
+  ["sparkle", "Google Gemini", K.geminiKey(), "vm_gemini"], ["eleven", "ElevenLabs", K.elevenKey(), "vm_eleven"],
+].map(([shape, name, ok, key]) => ({ shape, name, key, ok: Boolean(window.demo || ok) }));
+let linksLook = "";
 function drawAccounts() {
-  const account = (shape, name, service) => {
-    const ok = window.demo || G.connected(service);
-    return h("div", { className: "account" }, h("div", { className: "tile" }, icon(shape)),
-      h("div", {}, h("b", {}, name), ok ? h("small", { className: "ok" }, "Connected")
-        : h("button", { className: "link", onclick: (e) => busy(e.currentTarget, async () => { await G.signIn({ again: true }); drawAccounts(); }) }, "Connect")));
-  };
-  $("accounts").replaceChildren(
-    account("folder", "Google Drive", "drive"),
-    account("image", "Google Photos", "photos"),
-    account("yt", "YouTube", "youtube"));
+  const all = links();
+  linksLook = all.map((a) => a.ok).join();
+  $("accounts").replaceChildren(...all.map(({ shape, name, key, ok }) => h("div", { className: "account" }, h("div", { className: "tile" }, icon(shape)),
+    h("div", {}, h("b", {}, name), h("small", { className: ok ? "ok" : "off" }, ok ? "Connected" : "Disconnected")),
+    !ok && h("button", { className: "btn small", ariaLabel: `Connect ${name}`, onclick: (e) => {
+      if (key) return showKeys(key);
+      busy(e.currentTarget, async () => { await G.signIn({ again: G.signedIn() }); drawAccounts(); });
+    } }, "Connect"))));
 }
+// Google ends a sign-in after an hour: show it when it happens.
+setInterval(() => { if (signedIn && links().map((a) => a.ok).join() !== linksLook) drawAccounts(); }, 15000);
 
 // Signing out leaves nothing behind in this browser: no sign-in, no keys, nothing remembered.
 async function signOut() {
@@ -1998,6 +2018,7 @@ G.onExpired(() => new Promise((resolve) => {
   dlg.replaceChildren(h("h2", {}, "Reconnect Google"), msg, h("div", { className: "actions" },
     h("button", { className: "btn primary", onclick: (e) => busy(e.currentTarget, async () => {
       await G.signIn();
+      drawAccounts();
       dlg.oncancel = null;
       dlg.close();
       resolve();
@@ -2009,6 +2030,7 @@ G.onExpired(() => new Promise((resolve) => {
 
 async function start() {
   signedIn = true;
+  if (!window.demo) K.belongTo(G.user().sub);
   $("login").hidden = true;
   $("app").hidden = false;
   drawUser();

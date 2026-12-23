@@ -13,7 +13,7 @@ const read = () => { try { return JSON.parse(sessionStorage.getItem(KEY)); } cat
 let login = read(); // {token, exp, scope, user: {sub, name, email, picture}}
 export const user = () => login?.user || null;
 export const minutesLeft = () => (login ? (login.exp - Date.now()) / 60000 : 0);
-export const connected = (service) => Boolean(login) && SCOPES[service].every((s) => login.scope.split(' ').includes(s));
+export const connected = (service) => signedIn() && SCOPES[service].every((s) => login.scope.split(' ').includes(s));
 export const signedIn = () => Boolean(login) && minutesLeft() > 1;
 
 const ready = () => new Promise((resolve, reject) => {
