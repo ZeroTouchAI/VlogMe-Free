@@ -2,6 +2,8 @@
 
 Changes ported from the private VlogMe repo. Newest first.
 
+- 2026-12-24 (1.1.13): Coming back from Google Photos without picking anything no longer shows the loading bar; it says no clips were picked (private 1.19.11).
+
 - 2026-12-24 (1.1.12): Google Photos opens as a small window over VlogMe instead of a full tab, closes itself after Done or Cancel, and the Open Google Photos button opens the same window (private 1.19.10).
 
 - 2026-12-23 (1.1.11): Coming back from Google Photos shows a loading bar until the clips are in (private 1.19.9).

@@ -1,6 +1,6 @@
 // Copied from https://github.com/ZeroTouchAI/More-from-the-makers (more-from-makers.html). Change it there first.
 (function () {
-  var SOURCE = 'vlogme', VERSION = '1.1.12';
+  var SOURCE = 'vlogme', VERSION = '1.1.13';
   function el(tag, cls, text, parent) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; parent.appendChild(e); return e; }
   function link(a, url) { a.href = url; a.target = '_blank'; a.rel = 'noreferrer'; return a; }
   document.querySelectorAll('.zt-makers').forEach(function (root) {

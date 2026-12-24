@@ -65,7 +65,7 @@ const DEFAULTS = {
 
 // Icon shapes (Lucide, ISC licence). Fixed strings, never user data.
 // Shown at the top of the dashboard. Bump it with every change, with the one in makers.js and package.json.
-const VERSION = "1.1.12";
+const VERSION = "1.1.13";
 // The owner's ElevenLabs affiliate link (PartnerStack). Every link from the dashboard to ElevenLabs
 // goes through it, so sign-ups and upgrades made from VlogMe count as the owner's referrals.
 const ELEVENLABS_LINK = REFERRALS.find((x) => x.id === "elevenlabs").url;
@@ -938,14 +938,14 @@ async function pickFromPhotos(onDone) {
   // Always offer a plain link too: a browser can block the window, and then nothing would seem to happen.
   const dlg = $("askDialog");
   let stopped = false;
-  dlg.replaceChildren(
-    h("h2", {}, "Choose from Google Photos"),
-    h("p", { className: "ask-text" }, (win || window.demo ? "Pick your clips in the Google Photos window, then press Done there. If no window opened, press Open Google Photos."
-      : "Your browser blocked the Google Photos window. Press Open Google Photos, pick your clips there, then press Done.") + " They show up here by themselves."),
+  const title = h("h2", {}, "Choose from Google Photos");
+  const note = h("p", { className: "ask-text", role: "status" }, (win || window.demo ? "Pick your clips in the Google Photos window, then press Done there. If no window opened, press Open Google Photos."
+      : "Your browser blocked the Google Photos window. Press Open Google Photos, pick your clips there, then press Done.") + " They show up here by themselves.");
+  dlg.replaceChildren(title, note,
     h("div", { className: "actions" },
       h("a", { className: "btn primary", href: address, target: "_blank", rel: "noopener", onclick: openIt }, "Open Google Photos"),
       h("button", { className: "btn", onclick: () => dlg.close() }, "Cancel")));
-  // Back from the Google Photos window: look for the clips at once, and show that something is happening.
+  // Back from the Google Photos window: look for the clips at once. Loading only shows once Google says something was picked.
   const bar = h("i"), said = h("p", { className: "ask-text", role: "status" });
   let wake = () => {}, loading = false;
   const showLoading = (text, ready, all) => {
@@ -955,10 +955,20 @@ async function pickFromPhotos(onDone) {
     if (loading) return;
     loading = true;
     dlg.replaceChildren(h("h2", {}, "Loading your clips"), said, h("div", { className: "pbar" + (all ? "" : " busy"), role: "progressbar", ariaLabel: "Loading your clips" }, bar),
-      h("p", { className: "ask-text gap-top", id: "photosBack" }, "Didn't press Done yet? ", h("a", { href: address, target: "_blank", rel: "noopener", onclick: openIt }, "Go back to Google Photos")),
       h("div", { className: "actions gap-top" }, h("button", { className: "btn", onclick: () => dlg.close() }, "Close")));
   };
-  const back = () => { if (!document.hidden) { showLoading("Getting your clips from Google Photos…"); wake(); } };
+  let none;
+  const back = () => {
+    if (document.hidden) return;
+    title.textContent = "Checking Google Photos…";
+    wake();
+    clearTimeout(none);
+    // Google says nothing at all when nothing was picked. Keep looking, in case the window is still open.
+    none = setTimeout(() => {
+      title.textContent = "No clips picked yet";
+      note.textContent = "Nothing was added. Press Open Google Photos to pick your clips, or Cancel.";
+    }, 5000);
+  };
   window.addEventListener("focus", back);
   document.addEventListener("visibilitychange", back);
   const closed = new Promise((r) => { dlg.onclose = () => { stopped = true; wake(); r(); }; });
@@ -968,7 +978,6 @@ async function pickFromPhotos(onDone) {
       window.removeEventListener("focus", back);
       document.removeEventListener("visibilitychange", back);
       showLoading("");
-      $("photosBack")?.remove();
       // A picture that never arrives must not hold things up: the clips are already in the list.
       return Promise.race([onDone(items, (ready, all) => showLoading(`${ready} of ${all} ready`, ready, all)), closed, new Promise((r) => setTimeout(r, 30000))]);
     }, () => stopped, (seconds) => new Promise((r) => { wake = r; setTimeout(r, seconds * 1000); }));
@@ -989,6 +998,7 @@ async function waitForPhotos(session, onDone, stopped, pause) {
     if (stopped()) return;
     if (!state.mediaItemsSet) continue;
     const items = await pickedItems(session.id);
+    if (!items.length) return toast("No clips were picked in Google Photos, so nothing was added.", "ok");
     await onDone(items.map((m) => ({
       id: m.id, name: m.mediaFile?.filename || m.id, from: "Photos", session: session.id,
       kind: m.type === "PHOTO" ? "photo" : "video", baseUrl: m.mediaFile?.baseUrl,
