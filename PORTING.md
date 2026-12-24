@@ -2,6 +2,8 @@
 
 Changes ported from the private VlogMe repo. Newest first.
 
+- 2026-12-23 (1.1.9): Only here: when the hour's Google sign-in has run out, the Google Photos button asks to reconnect first instead of opening a tab that stays blank (the private version renews its own sign-in).
+
 - 2026-12-23 (1.1.8): The menu has a third section, Settings (Keys, Help & Support, Sign Out), under Quick Access (private 1.19.7).
 
 - 2026-12-23 (1.1.7): Clips are reordered by dragging three dots (or the arrows); the number is no longer a box to type in (private 1.19.6).

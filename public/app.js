@@ -65,7 +65,7 @@ const DEFAULTS = {
 
 // Icon shapes (Lucide, ISC licence). Fixed strings, never user data.
 // Shown at the top of the dashboard. Bump it with every change, with the one in makers.js and package.json.
-const VERSION = "1.1.8";
+const VERSION = "1.1.9";
 // The owner's ElevenLabs affiliate link (PartnerStack). Every link from the dashboard to ElevenLabs
 // goes through it, so sign-ups and upgrades made from VlogMe count as the owner's referrals.
 const ELEVENLABS_LINK = REFERRALS.find((x) => x.id === "elevenlabs").url;
@@ -905,6 +905,11 @@ function browseDrive(onDone) {
 // Google Photos: Google shows its own picker in a new tab; we wait until the
 // person is done there, then read what they picked. Only those items are visible to us.
 async function pickFromPhotos(onDone) {
+  // The hour's sign-in ran out: reconnect first, or the new tab would sit blank in front of the Reconnect message.
+  if (!window.demo && !G.signedIn()) {
+    await G.token();
+    return toast("Google is connected again. Press Google Photos once more.", "ok");
+  }
   // Open the tab right away: a tab opened after waiting on the network gets blocked as a pop-up.
   const tab = window.demo ? null : window.open("", "_blank");
   let session;
