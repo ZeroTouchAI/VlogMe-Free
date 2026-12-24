@@ -2,6 +2,8 @@
 
 Changes ported from the private VlogMe repo. Newest first.
 
+- 2026-12-23 (1.1.10): Google Photos shows a window with an Open Google Photos button and Cancel while it waits, so a blocked tab no longer leaves the button spinning (private 1.19.8).
+
 - 2026-12-23 (1.1.9): Only here: when the hour's Google sign-in has run out, the Google Photos button asks to reconnect first instead of opening a tab that stays blank (the private version renews its own sign-in).
 
 - 2026-12-23 (1.1.8): The menu has a third section, Settings (Keys, Help & Support, Sign Out), under Quick Access (private 1.19.7).

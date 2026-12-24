@@ -65,7 +65,7 @@ const DEFAULTS = {
 
 // Icon shapes (Lucide, ISC licence). Fixed strings, never user data.
 // Shown at the top of the dashboard. Bump it with every change, with the one in makers.js and package.json.
-const VERSION = "1.1.9";
+const VERSION = "1.1.10";
 // The owner's ElevenLabs affiliate link (PartnerStack). Every link from the dashboard to ElevenLabs
 // goes through it, so sign-ups and upgrades made from VlogMe count as the owner's referrals.
 const ELEVENLABS_LINK = REFERRALS.find((x) => x.id === "elevenlabs").url;
@@ -919,12 +919,29 @@ async function pickFromPhotos(onDone) {
     tab?.close();
     throw new Error("Google Photos couldn't be opened. Try again, or sign out and back in. (" + e.message + ")");
   }
-  if (tab) tab.location = session.pickerUri + "/autoclose";
-  toast("Pick your clips in the Google Photos tab, then press Done there.");
+  const address = session.pickerUri + "/autoclose";
+  if (tab) tab.location = address;
+  // Always offer a plain link too: a browser can block the tab, and then nothing would seem to happen.
+  const dlg = $("askDialog");
+  let stopped = false;
+  dlg.replaceChildren(
+    h("h2", {}, "Choose from Google Photos"),
+    h("p", { className: "ask-text" }, (tab || window.demo ? "Pick your clips in the Google Photos tab, then press Done there. If no tab opened, press Open Google Photos."
+      : "Your browser blocked the Google Photos tab. Press Open Google Photos, pick your clips there, then press Done.") + " They show up here by themselves."),
+    h("div", { className: "actions" },
+      h("a", { className: "btn primary", href: address, target: "_blank", rel: "noopener" }, "Open Google Photos"),
+      h("button", { className: "btn", onclick: () => dlg.close() }, "Cancel")));
+  dlg.onclose = () => { stopped = true; };
+  dlg.showModal();
+  try { await waitForPhotos(session, onDone, () => stopped); } finally { dlg.onclose = null; dlg.close(); }
+}
 
+async function waitForPhotos(session, onDone, stopped) {
   for (let waited = 0; waited < 15 * 60; waited += 3) {
     await new Promise((r) => setTimeout(r, window.demo ? 300 : 3000));
+    if (stopped()) return;
     const state = await (await g(`${PHOTOS}/sessions/${session.id}`)).json();
+    if (stopped()) return;
     if (!state.mediaItemsSet) continue;
     const items = await pickedItems(session.id);
     onDone(items.map((m) => ({
