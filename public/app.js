@@ -65,7 +65,7 @@ const DEFAULTS = {
 
 // Icon shapes (Lucide, ISC licence). Fixed strings, never user data.
 // Shown at the top of the dashboard. Bump it with every change, with the one in makers.js and package.json.
-const VERSION = "1.1.7";
+const VERSION = "1.1.8";
 // The owner's ElevenLabs affiliate link (PartnerStack). Every link from the dashboard to ElevenLabs
 // goes through it, so sign-ups and upgrades made from VlogMe count as the owner's referrals.
 const ELEVENLABS_LINK = REFERRALS.find((x) => x.id === "elevenlabs").url;

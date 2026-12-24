@@ -46,7 +46,6 @@
   .account small { white-space: nowrap; }
   #accounts .btn { margin-left: auto; padding: .3rem .45rem; font-size: .72rem; }
   .account small::before { content: ""; display: inline-block; width: .42rem; height: .42rem; border-radius: 50%; background: currentColor; margin-right: .4rem; vertical-align: .1em; }
-  .side-foot { margin-top: auto; }
   /* Help & Support: one fold-out per feature. */
   .help h3 { margin: 1.4rem 0 .5rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--pink); }
   .help details { border: 1px solid var(--line); border-radius: 10px; background: var(--raised); margin-bottom: .45rem; }
@@ -553,7 +552,6 @@
     .side nav button { width: auto; padding: .5rem .7rem; }
     .side-title { display: none; }
     #accounts { order: 2; width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
-    .side-foot { margin: 0; }
     .side-foot button { width: auto; padding: .5rem .7rem; }
     /* Stacked: banner, steps, then the settings, then the create button and the videos. */
     .cols { display: flex; flex-direction: column; }

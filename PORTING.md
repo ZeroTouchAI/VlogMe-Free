@@ -2,6 +2,8 @@
 
 Changes ported from the private VlogMe repo. Newest first.
 
+- 2026-12-23 (1.1.8): The menu has a third section, Settings (Keys, Help & Support, Sign Out), under Quick Access (private 1.19.7).
+
 - 2026-12-23 (1.1.7): Clips are reordered by dragging three dots (or the arrows); the number is no longer a box to type in (private 1.19.6).
 
 - 2026-12-23 (1.1.6): The voice picked under Keys shows in Video Settings, and the Voice menu lists the ElevenLabs account's voices (private 1.19.5). ElevenLabs step is now just: Restrict Key off.
