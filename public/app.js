@@ -65,7 +65,7 @@ const DEFAULTS = {
 
 // Icon shapes (Lucide, ISC licence). Fixed strings, never user data.
 // Shown at the top of the dashboard. Bump it with every change, with the one in makers.js and package.json.
-const VERSION = "1.1.10";
+const VERSION = "1.1.11";
 // The owner's ElevenLabs affiliate link (PartnerStack). Every link from the dashboard to ElevenLabs
 // goes through it, so sign-ups and upgrades made from VlogMe count as the owner's referrals.
 const ELEVENLABS_LINK = REFERRALS.find((x) => x.id === "elevenlabs").url;
@@ -775,14 +775,19 @@ function addFiles(list) {
   })));
   drawFiles();
 }
-function addPicked(list) {
+// Resolves once every picture is in; tell(ready, all) is called as they arrive.
+async function addPicked(list, tell = () => {}) {
   const fresh = list.filter((c) => !chosen.some((x) => x.id === c.id));
   chosen.push(...fresh);
   drawFiles();
   // Google Photos only hands out pictures to a signed-in request, so fetch each thumbnail and show it when it arrives.
-  for (const f of fresh.filter((c) => c.baseUrl)) {
-    photoFile(f.baseUrl + "=w160-h160-c").then((blob) => { f.thumb = URL.createObjectURL(blob); drawFiles(); }, () => {});
-  }
+  const waiting = fresh.filter((c) => c.baseUrl);
+  let ready = 0;
+  tell(0, waiting.length);
+  await Promise.all(waiting.map(async (f) => {
+    try { f.thumb = URL.createObjectURL(await photoFile(f.baseUrl + "=w160-h160-c")); drawFiles(); } catch { /* it keeps its plain tile */ }
+    tell(++ready, waiting.length);
+  }));
 }
 
 async function createVideo() {
@@ -931,20 +936,50 @@ async function pickFromPhotos(onDone) {
     h("div", { className: "actions" },
       h("a", { className: "btn primary", href: address, target: "_blank", rel: "noopener" }, "Open Google Photos"),
       h("button", { className: "btn", onclick: () => dlg.close() }, "Cancel")));
-  dlg.onclose = () => { stopped = true; };
+  // Back from the Google Photos tab: look for the clips at once, and show that something is happening.
+  const bar = h("i"), said = h("p", { className: "ask-text", role: "status" });
+  let wake = () => {}, loading = false;
+  const showLoading = (text, ready, all) => {
+    said.textContent = text;
+    bar.parentElement?.classList.toggle("busy", !all);
+    bar.style.width = all ? `${Math.round((ready / all) * 100)}%` : "";
+    if (loading) return;
+    loading = true;
+    dlg.replaceChildren(h("h2", {}, "Loading your clips"), said, h("div", { className: "pbar" + (all ? "" : " busy"), role: "progressbar", ariaLabel: "Loading your clips" }, bar),
+      h("p", { className: "ask-text gap-top", id: "photosBack" }, "Didn't press Done yet? ", h("a", { href: address, target: "_blank", rel: "noopener" }, "Go back to Google Photos")),
+      h("div", { className: "actions gap-top" }, h("button", { className: "btn", onclick: () => dlg.close() }, "Close")));
+  };
+  const back = () => { if (!document.hidden) { showLoading("Getting your clips from Google Photos…"); wake(); } };
+  window.addEventListener("focus", back);
+  document.addEventListener("visibilitychange", back);
+  const closed = new Promise((r) => { dlg.onclose = () => { stopped = true; wake(); r(); }; });
   dlg.showModal();
-  try { await waitForPhotos(session, onDone, () => stopped); } finally { dlg.onclose = null; dlg.close(); }
+  try {
+    await waitForPhotos(session, (items) => {
+      window.removeEventListener("focus", back);
+      document.removeEventListener("visibilitychange", back);
+      showLoading("");
+      $("photosBack")?.remove();
+      // A picture that never arrives must not hold things up: the clips are already in the list.
+      return Promise.race([onDone(items, (ready, all) => showLoading(`${ready} of ${all} ready`, ready, all)), closed, new Promise((r) => setTimeout(r, 30000))]);
+    }, () => stopped, (seconds) => new Promise((r) => { wake = r; setTimeout(r, seconds * 1000); }));
+  } finally {
+    window.removeEventListener("focus", back);
+    document.removeEventListener("visibilitychange", back);
+    dlg.onclose = null;
+    if (!stopped) dlg.close();
+  }
 }
 
-async function waitForPhotos(session, onDone, stopped) {
-  for (let waited = 0; waited < 15 * 60; waited += 3) {
-    await new Promise((r) => setTimeout(r, window.demo ? 300 : 3000));
+async function waitForPhotos(session, onDone, stopped, pause) {
+  for (const end = Date.now() + 15 * 60 * 1000; Date.now() < end;) {
+    await pause(window.demo ? 0.3 : 2);
     if (stopped()) return;
     const state = await (await g(`${PHOTOS}/sessions/${session.id}`)).json();
     if (stopped()) return;
     if (!state.mediaItemsSet) continue;
     const items = await pickedItems(session.id);
-    onDone(items.map((m) => ({
+    await onDone(items.map((m) => ({
       id: m.id, name: m.mediaFile?.filename || m.id, from: "Photos", session: session.id,
       kind: m.type === "PHOTO" ? "photo" : "video", baseUrl: m.mediaFile?.baseUrl,
     })));
