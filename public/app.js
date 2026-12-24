@@ -65,7 +65,7 @@ const DEFAULTS = {
 
 // Icon shapes (Lucide, ISC licence). Fixed strings, never user data.
 // Shown at the top of the dashboard. Bump it with every change, with the one in makers.js and package.json.
-const VERSION = "1.1.11";
+const VERSION = "1.1.12";
 // The owner's ElevenLabs affiliate link (PartnerStack). Every link from the dashboard to ElevenLabs
 // goes through it, so sign-ups and upgrades made from VlogMe count as the owner's referrals.
 const ELEVENLABS_LINK = REFERRALS.find((x) => x.id === "elevenlabs").url;
@@ -907,7 +907,14 @@ function browseDrive(onDone) {
   open();
 }
 
-// Google Photos: Google shows its own picker in a new tab; we wait until the
+// A small window in the middle of this one, so picking from Google Photos feels like the Google Drive list.
+// Google doesn't allow its picker inside a page. Phones open it as a tab. Gives null when the browser blocks it.
+function photosWindow(address = "") {
+  const w = Math.min(1000, screen.availWidth), hi = Math.min(760, screen.availHeight);
+  return window.open(address, "vlogmePhotos", `popup,width=${w},height=${hi},left=${Math.max(0, Math.round(screenX + (outerWidth - w) / 2))},top=${Math.max(0, Math.round(screenY + (outerHeight - hi) / 2))}`);
+}
+
+// Google Photos: Google shows its own picker in that window; we wait until the
 // person is done there, then read what they picked. Only those items are visible to us.
 async function pickFromPhotos(onDone) {
   // The hour's sign-in ran out: reconnect first, or the new tab would sit blank in front of the Reconnect message.
@@ -915,28 +922,30 @@ async function pickFromPhotos(onDone) {
     await G.token();
     return toast("Google is connected again. Press Google Photos once more.", "ok");
   }
-  // Open the tab right away: a tab opened after waiting on the network gets blocked as a pop-up.
-  const tab = window.demo ? null : window.open("", "_blank");
+  // Open the window right away: one opened after waiting on the network gets blocked as a pop-up.
+  let win = window.demo ? null : photosWindow();
   let session;
   try {
     session = await (await postJson(`${PHOTOS}/sessions`, {})).json();
   } catch (e) {
-    tab?.close();
+    win?.close();
     throw new Error("Google Photos couldn't be opened. Try again, or sign out and back in. (" + e.message + ")");
   }
   const address = session.pickerUri + "/autoclose";
-  if (tab) tab.location = address;
-  // Always offer a plain link too: a browser can block the tab, and then nothing would seem to happen.
+  if (win) win.location = address;
+  // Pressed by hand it opens the small window too, or a plain tab if the browser refuses that.
+  const openIt = (e) => { const opened = photosWindow(address); if (opened) { win = opened; e.preventDefault(); } };
+  // Always offer a plain link too: a browser can block the window, and then nothing would seem to happen.
   const dlg = $("askDialog");
   let stopped = false;
   dlg.replaceChildren(
     h("h2", {}, "Choose from Google Photos"),
-    h("p", { className: "ask-text" }, (tab || window.demo ? "Pick your clips in the Google Photos tab, then press Done there. If no tab opened, press Open Google Photos."
-      : "Your browser blocked the Google Photos tab. Press Open Google Photos, pick your clips there, then press Done.") + " They show up here by themselves."),
+    h("p", { className: "ask-text" }, (win || window.demo ? "Pick your clips in the Google Photos window, then press Done there. If no window opened, press Open Google Photos."
+      : "Your browser blocked the Google Photos window. Press Open Google Photos, pick your clips there, then press Done.") + " They show up here by themselves."),
     h("div", { className: "actions" },
-      h("a", { className: "btn primary", href: address, target: "_blank", rel: "noopener" }, "Open Google Photos"),
+      h("a", { className: "btn primary", href: address, target: "_blank", rel: "noopener", onclick: openIt }, "Open Google Photos"),
       h("button", { className: "btn", onclick: () => dlg.close() }, "Cancel")));
-  // Back from the Google Photos tab: look for the clips at once, and show that something is happening.
+  // Back from the Google Photos window: look for the clips at once, and show that something is happening.
   const bar = h("i"), said = h("p", { className: "ask-text", role: "status" });
   let wake = () => {}, loading = false;
   const showLoading = (text, ready, all) => {
@@ -946,7 +955,7 @@ async function pickFromPhotos(onDone) {
     if (loading) return;
     loading = true;
     dlg.replaceChildren(h("h2", {}, "Loading your clips"), said, h("div", { className: "pbar" + (all ? "" : " busy"), role: "progressbar", ariaLabel: "Loading your clips" }, bar),
-      h("p", { className: "ask-text gap-top", id: "photosBack" }, "Didn't press Done yet? ", h("a", { href: address, target: "_blank", rel: "noopener" }, "Go back to Google Photos")),
+      h("p", { className: "ask-text gap-top", id: "photosBack" }, "Didn't press Done yet? ", h("a", { href: address, target: "_blank", rel: "noopener", onclick: openIt }, "Go back to Google Photos")),
       h("div", { className: "actions gap-top" }, h("button", { className: "btn", onclick: () => dlg.close() }, "Close")));
   };
   const back = () => { if (!document.hidden) { showLoading("Getting your clips from Google Photos…"); wake(); } };
@@ -967,6 +976,7 @@ async function pickFromPhotos(onDone) {
     window.removeEventListener("focus", back);
     document.removeEventListener("visibilitychange", back);
     dlg.onclose = null;
+    win?.close(); // Cancel closes it too
     if (!stopped) dlg.close();
   }
 }
